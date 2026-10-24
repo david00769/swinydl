@@ -7,7 +7,7 @@ name = "swinydl"
 dynamic = ["version"]
 description = "SWinyDL: transcript-first Echo360 tooling for macOS Apple Silicon"
 readme = "README.md"
-license = { text = "MIT" }
+license = { text = "PolyForm-Noncommercial-1.0.0 AND MIT" }
 requires-python = ">=3.11"
 authors = [{ name = "David Siroky" }]
 dependencies = [
@@ -18,7 +18,7 @@ dependencies = [
 ]
 classifiers = [
   "Environment :: Console",
-  "License :: OSI Approved :: MIT License",
+  "License :: Other/Proprietary License",
   "Operating System :: MacOS",
   "Operating System :: MacOS :: MacOS X",
   "Programming Language :: Python :: 3",

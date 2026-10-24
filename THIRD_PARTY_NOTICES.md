@@ -1,14 +1,14 @@
 # Third-Party Notices
 
-This repository's [MIT license](LICENSE) applies to the source code in this repository unless a file states otherwise.
+This repository's [LICENSE](LICENSE) (MIT up to the boundary commit it names, PolyForm Noncommercial 1.0.0 for david00769's later work) applies to the source code in this repository unless a file states otherwise.
 
-Separately staged model artifacts under `vendor/` are third-party assets and are not covered by the repository MIT license. Those assets are downloaded locally with `swinydl bootstrap-models` and remain subject to their upstream licenses and terms.
+Separately staged model artifacts under `vendor/` are third-party assets and are not covered by the repository's licenses. Those assets are downloaded locally with `swinydl bootstrap-models` and remain subject to their upstream licenses and terms.
 
 ## Codebase Lineage
 
 - Original Echo360 downloader project lineage:
   - repository history derived from the earlier `swinydl` project by Tin Lai (`@soraxas`)
-  - the original MIT notice is preserved in [LICENSE](LICENSE)
+  - the original MIT notice is preserved in [LICENSES/MIT.txt](LICENSES/MIT.txt)
 
 ## Runtime Dependencies
 

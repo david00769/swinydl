@@ -208,3 +208,11 @@ See [docs/technical.md](docs/technical.md) for the full command reference, how t
 - [User guide](docs/user-guide.md): click-by-click steps for the Safari app
 - [Technical overview](docs/technical.md): commands, pipeline, models, building from source and releases
 - [Third-party notices](THIRD_PARTY_NOTICES.md)
+
+## License
+
+MIT up to commit `3d84cc8`; david00769's later work is under the
+[PolyForm Noncommercial License 1.0.0](LICENSES/PolyForm-Noncommercial-1.0.0.md),
+free for personal, hobby, research, educational, charitable and government use.
+Commercial use needs a license from [david00769](https://github.com/david00769).
+See [LICENSE](LICENSE).

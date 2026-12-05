@@ -1,62 +1,24 @@
-# AGENTS.md
+# SWinyDL: agent rules
 
-This file connects this repository to Buildshop's shared skill library.
+SWinyDL downloads and transcribes Echo360 lecture recordings on Apple Silicon Macs.
 
-## Core Rules
+## Working on this repository
 
-- Always check `/Users/david/Documents/memory-system/shared-agent-library/skills/` before creating new process instructions. That directory is a standalone clone of the shared library.
-- Reference skills by exact markdown filename.
-- Structured skills use their folder path plus `SKILL.md`.
-- Prefer Buildshop skills first; add local project rules only when no shared skill fits.
-- Use shared Buildshop skills in place by default; do not vendor or copy generic Buildshop skills into this repo unless customization is required.
-- If a local customization is necessary, keep it thin and explicit: wrap, symlink, or fork only the specific skill that needs project-specific behavior.
-- For non-trivial implementation, use `critique-plan-and-land/SKILL.md`: challenge the plan before coding, then verify function and design through the repository's existing landing gates before closeout.
-- Use absolute paths when instructions depend on local workspace layout.
-- Default to solo-dev velocity: prioritize rapid prototyping and avoid enterprise-heavy CI/CD unless explicitly requested.
-- Solo-developer mode: commit and push directly on `master`, this repository's default branch. Feature branches and pull requests are not the default; use a branch or worktree only when it actually helps (parallel work on the same surface, or a change you may abandon), then fold it into `master` and delete it. Local checks and `critique-plan-and-land` gate the commit instead of a PR review.
+- The maintainer commits directly to `master`, this repository's default branch; outside
+  contributions come as pull requests.
+- Keep the repository publishable: no secrets, cookies, lecture content, personal data, or
+  paths from anyone's machine.
+- If this checkout sits inside a private workspace, that workspace's own agent rules apply
+  as well: look for an `AGENTS.md` in the directories above this repository.
 
 ## Model Weights
 
 - SWinyDL's own CoreML models are not in a Hugging Face cache. `swinydl bootstrap-models` downloads them with `huggingface_hub.snapshot_download(local_dir=...)` into `vendor/parakeet-tdt-0.6b-v3-coreml` and `vendor/speaker-diarization-coreml` in the SWinyDL folder or checkout; run it from that folder. At runtime the backend reads them from `vendor/` next to the `swinydl` package. Both paths are gitignored.
 - To use models stored elsewhere, set `ECHO360_PARAKEET_COREML_DIR` and `ECHO360_DIARIZER_COREML_DIR`. Keep the `vendor/` default for the DMG and for users; the installer and doctor depend on it.
-- Any other downloaded model weights used while working on this repo belong in the per-Mac shared cache described in memory-system `docs/ai-model-cache.md`: `HF_HOME=~/Developer/.ai-models/huggingface` (the hub is `~/Developer/.ai-models/huggingface/hub`). Do not point `XDG_CACHE_HOME` at it and do not set `TRANSFORMERS_CACHE`. Do not create other repo-local model caches unless isolated benchmarking is intentional.
-
-## Session Bootstrap (Optional, Run Once Per Repo)
-
-1. `Use skill: connect-to-buildshop`
-2. `Use skill: codebase-skill-recommender`
-3. `Use skill: high-level-intent-router`
-4. Log completion:
-   - `/Users/david/Documents/memory-system/shared-agent-library/optional-tools/workflow-log.sh mark onboarding-buildshop done "bootstrap skills run"`
-5. Skip bootstrap if already done:
-   - `/Users/david/Documents/memory-system/shared-agent-library/optional-tools/workflow-log.sh is-done onboarding-buildshop`
-
-## Backlog Discipline
-
-- One backlog board is the source of truth for planned and autonomous work.
-- Every autonomous scope gets a backlog ticket before it starts.
-- Do not create floating scopes; if new work is discovered mid-flight, write it onto the backlog board before continuing.
-- Treat unticketed active work as drift and reconcile it on the backlog board before continuing.
-
-## High-Level Prompting
-
-- You can give high-level intent; the agent should map to the right Buildshop skills and fill in details.
-- Example prompts:
-  - `Abstract this task and execute with Buildshop skills`
-  - `Use the high-level-intent-router skill`
-  - `Recommend the top Buildshop skills for this repo and start with the highest impact`
-
-## Suggested Skills By Need
-
-1. `documentation-and-hints.md` to keep `README.md`, `docs/` and these hints aligned with the code and the packaging path.
-2. `testing-and-ci.md` and `testing-strategy.md` for CLI and macOS/Safari regression coverage.
-3. `sosumi-apple-docs/SKILL.md` and `swiftui/SKILL.md` for the Safari app and extension.
-4. `yttranscribe/SKILL.md` when transcript pipeline work overlaps with local media ingestion.
-5. `compound-learnings.md` after significant work to update Buildshop permanently.
+- Any other model weights used while working on this repository belong in the machine's shared Hugging Face cache (`HF_HOME`), not in new repo-local caches, unless isolated benchmarking is intentional. Do not set `TRANSFORMERS_CACHE`.
 
 ## Project Hints
 
-- Intended local home: `/Users/david/Documents/memory-system/personal-projects/echo360`. This is a standalone publish repository; memory-system ignores it. `/Users/david/Documents/memory-system` is the memory-system canonical root.
 - Python package: `swinydl`. CLI entry point: `swinydl` (`swinydl.main:main`), run as `uv run swinydl ...`. Subcommands: `inspect`, `process`, `download`, `process-manifest`, `transcribe`, `bootstrap-models`, `doctor`.
 - `inspect`, `process` and `download` require one cookie source: `--cookies-from-browser {safari,chrome,chromium,firefox,edge,brave}` or `--cookies FILE`. Only unexpired cookies the course URL's host would receive (its own and parent domains) are kept (`swinydl/auth.py`). `process-manifest` gets its cookies from the job manifest the Safari extension writes. There is no Selenium or Chrome automation path.
 - `./install.sh` is first-run setup and repair for a copied DMG folder. It needs a prebuilt `SWinyDLSafariApp.app` unless you pass `--build-from-source`. See `./install.sh --help`.
@@ -68,7 +30,3 @@ This file connects this repository to Buildshop's shared skill library.
 - Tests: `uv run pytest`.
 - Safari app and extension sources live under `safari/`; the CoreML runner Swift package lives under `swift/ParakeetCoreMLRunner/`.
 - Primary docs: `README.md` and `docs/`.
-
-## Reference
-
-- Master rules: `/Users/david/Documents/memory-system/shared-agent-library/codex-rules.md`

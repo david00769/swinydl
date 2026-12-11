@@ -73,3 +73,14 @@ target/
 bin/
 default_out_path/
 _browser_user_data_dir/
+
+
+venv/
+.uv-cache/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.hypothesis/
+node_modules/
+.DS_Store
+.build/

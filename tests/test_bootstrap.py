@@ -75,6 +75,24 @@ class BootstrapTests(unittest.TestCase):
         self.assertTrue(report["bootstrapped"])
         bootstrap_fn.assert_called_once_with(target="parakeet")
 
+    def test_ensure_runtime_model_artifacts_never_runs_for_doctor(self):
+        with patch("swinydl.bootstrap._missing_default_targets", return_value="all"), patch(
+            "swinydl.bootstrap.bootstrap_models"
+        ) as bootstrap_fn:
+            self.assertIsNone(ensure_runtime_model_artifacts("doctor"))
+        bootstrap_fn.assert_not_called()
+
+    def test_bootstrap_models_still_normalizes_the_model_folder(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            nested = root / "speaker-diarization-coreml" / "speaker-diarization"
+            nested.mkdir(parents=True)
+            (nested / "xvector-transform.json").write_text("{}", encoding="utf-8")
+            with patch("swinydl.bootstrap._snapshot_download", return_value=lambda **kw: kw["local_dir"]):
+                bootstrap_models(target="diarizer", vendor_root=root)
+            self.assertTrue((root / "speaker-diarization-coreml" / "xvector-transform.json").exists())
+            self.assertFalse(nested.exists())
+
     def test_ensure_runtime_model_artifacts_skips_inspect(self):
         self.assertIsNone(ensure_runtime_model_artifacts("inspect"))
 

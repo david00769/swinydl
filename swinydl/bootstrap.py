@@ -109,12 +109,13 @@ def bootstrap_models(*, target: str = "all", force: bool = False, vendor_root: P
     return {
         "vendor_root": str(root),
         "results": results,
+        "normalized": normalize_local_model_layout(root),
     }
 
 
 def ensure_runtime_model_artifacts(command: str) -> dict[str, object] | None:
     """Auto-bootstrap the default staged model bundles for commands that require them."""
-    if command not in {"process", "process-manifest", "transcribe", "doctor"}:
+    if command not in {"process", "process-manifest", "transcribe"}:
         return None
 
     with _bootstrap_lock():
@@ -124,7 +125,6 @@ def ensure_runtime_model_artifacts(command: str) -> dict[str, object] | None:
             return {"bootstrapped": False, "normalized": normalization}
 
         bootstrap_report = bootstrap_models(target=target)
-        normalization = normalize_local_model_layout()
         return {
             "bootstrapped": True,
             "target": target,

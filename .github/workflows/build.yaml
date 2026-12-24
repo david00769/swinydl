@@ -22,6 +22,8 @@ jobs:
     - name: CLI help
       run: python -m swinydl.main --help
     - name: Doctor
-      run: python -m swinydl.main doctor
+      # Show the report. It does not fail the job: the runner has no ffmpeg and no CoreML models
+      # (doctor downloads nothing), so a failed check is expected here.
+      run: python -m swinydl.main doctor || true
     - name: Unit tests
       run: python -m unittest discover -s tests -v

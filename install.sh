@@ -409,7 +409,8 @@ sign_app_bundle
 register_safari_extension
 
 note "Running SWinyDL doctor..."
-"$VENV_PYTHON" -m swinydl.main doctor
+# doctor exits 1 when a check failed. Show the report and go on: the app is installed either way.
+"$VENV_PYTHON" -m swinydl.main doctor || printf 'Warning: SWinyDL doctor reported a problem (see above). Setup continues; fix it before running a job.\n' >&2
 
 if [ "$SKIP_OPEN" -eq 0 ]; then
   note "Opening the SWinyDL Safari app..."

@@ -38,11 +38,11 @@ Run commands with `uv run` from the copied `SWinyDL` folder or a source checkout
 | --- | --- |
 | `inspect COURSE_URL` | Lists a course's lessons and assets. `--json` prints JSON. |
 | `process COURSE_URL` | Downloads and transcribes lessons. |
-| `download COURSE_URL` | Downloads media only. `--media audio` (default), `video` or `both`. |
+| `download COURSE_URL` | Downloads media only. `--media audio` (default), `video` or `both`. Exits 1 if any lesson failed. |
 | `process-manifest PATH` | Runs a job manifest written by the Safari extension. The manifest carries its own cookies. |
 | `transcribe PATH` | Transcribes a local media file. A `.srt` or `.vtt` file is converted without speech recognition. |
 | `bootstrap-models` | Downloads the CoreML models. `--target all` (default), `parakeet` or `diarizer`. `--force` downloads again. |
-| `doctor` | Checks the runtime. `--json` prints JSON. |
+| `doctor` | Checks the runtime and downloads nothing. `--json` prints JSON. Exits 1 if a check failed. |
 
 ### Cookies
 
@@ -87,7 +87,7 @@ When run from the command line, temporary files go to `temp/` in the current fol
 
 ### Doctor
 
-`swinydl doctor` checks Python (3.11 or newer), macOS on Apple Silicon, `ffmpeg`, the macOS trust store for HTTPS, yt-dlp, and both CoreML models. It also checks the Xcode tools, Swift, `xcodegen` and the Safari project. Those developer checks pass automatically in a DMG folder, where the prebuilt app and runners are present.
+`swinydl doctor` checks Python (3.11 or newer), macOS on Apple Silicon, `ffmpeg`, the macOS trust store for HTTPS, yt-dlp, and both CoreML models. It also checks the Xcode tools, Swift, `xcodegen` and the Safari project. Those developer checks pass automatically in a DMG folder, where the prebuilt app and runners are present. A missing model is reported, not downloaded: run `swinydl bootstrap-models`. The command exits 1 when any check fails and 0 otherwise (warnings do not fail it).
 
 ## Speech Models
 

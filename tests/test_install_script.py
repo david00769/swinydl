@@ -14,6 +14,12 @@ class InstallScriptTests(unittest.TestCase):
             cwd=REPO_ROOT,
         )
 
+    def test_install_script_goes_on_when_doctor_reports_a_problem(self):
+        lines = (REPO_ROOT / "install.sh").read_text(encoding="utf-8").splitlines()
+        doctor = [line for line in lines if line.startswith('"$VENV_PYTHON" -m swinydl.main doctor')]
+        self.assertEqual(len(doctor), 1)
+        self.assertIn("||", doctor[0])
+
     def test_install_script_documents_required_setup_steps(self):
         contents = (REPO_ROOT / "install.sh").read_text(encoding="utf-8")
 

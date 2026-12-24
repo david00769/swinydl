@@ -199,7 +199,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             summary = download_course(args.course_url, options)
             print(json_dumps(export_dataclass(summary)))
-            return 0
+            return 1 if any(entry.get("error") for entry in summary.downloads) else 0
 
         if args.command == "transcribe":
             from .workflow import transcribe_file
@@ -231,7 +231,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(json.dumps(report, indent=2, sort_keys=True))
             else:
                 print(format_doctor_report(report))
-            return 0
+            return 1 if report["summary"]["fail"] else 0
     except Echo360Error as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 2

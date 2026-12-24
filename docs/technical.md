@@ -97,7 +97,7 @@ When run from the command line, temporary files go to `temp/` in the current fol
 - `vendor/parakeet-tdt-0.6b-v3-coreml`
 - `vendor/speaker-diarization-coreml`
 
-The backend reads the models from `vendor/` next to the `swinydl` package. Run the command from the SWinyDL folder or checkout. `./install.sh` runs it for you. Existing models are skipped unless you pass `--force`.
+The backend reads the models from `vendor/` next to the `swinydl` package. Run the command from the SWinyDL folder or checkout. `./install.sh` runs it for you. Existing models are skipped unless you pass `--force`, or unless their recorded revision differs from the pinned one (then they are downloaded again). Files with no recorded revision are kept and reported as unknown; `--force` downloads the pinned revision and records it.
 
 To use models stored elsewhere, set `ECHO360_PARAKEET_COREML_DIR` and `ECHO360_DIARIZER_COREML_DIR`.
 

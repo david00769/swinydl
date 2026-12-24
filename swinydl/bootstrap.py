@@ -13,6 +13,7 @@ from .echo_exceptions import DependencyMissingError
 from .system import configure_runtime_ssl
 from .transcription import (
     REVISION_FILENAME,
+    recorded_revision,
     DEFAULT_DIARIZER_COREML_DIRNAME,
     DEFAULT_PARAKEET_COREML_DIRNAME,
     _diarizer_coreml_model_dir,
@@ -80,18 +81,25 @@ def bootstrap_models(*, target: str = "all", force: bool = False, vendor_root: P
     for item in _select_targets(target):
         local_dir = root / item.local_dirname
         local_dir.mkdir(parents=True, exist_ok=True)
-        if not force and _target_is_present(item, local_dir):
-            results.append(
-                {
-                    "target": item.name,
-                    "repo_id": item.repo_id,
-                    "local_dir": str(local_dir),
-                    "downloaded_to": str(local_dir),
-                    "revision": item.revision,
-                    "force": force,
-                    "skipped": True,
-                }
-            )
+        recorded = recorded_revision(local_dir)
+        # Files with no record are kept (no large download for existing installs); files recorded
+        # from a different commit than the pin are fetched again.
+        if not force and _target_is_present(item, local_dir) and recorded in (None, item.revision):
+            result = {
+                "target": item.name,
+                "repo_id": item.repo_id,
+                "local_dir": str(local_dir),
+                "downloaded_to": str(local_dir),
+                "revision": recorded,
+                "force": force,
+                "skipped": True,
+            }
+            if recorded is None:
+                result["note"] = (
+                    "The revision of these files is unknown. Run `bootstrap-models --force` "
+                    "to download the pinned revision and record it."
+                )
+            results.append(result)
             continue
 
         snapshot_download = _snapshot_download()

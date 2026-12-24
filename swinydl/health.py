@@ -20,6 +20,7 @@ from .system import (
     xcode_select_path,
 )
 from .transcription import (
+    recorded_revision,
     diarization_runtime_status,
     diarizer_backend_available,
     diarizer_backend_status,
@@ -265,7 +266,7 @@ def _check_asr_backend_parakeet() -> dict[str, object]:
         return _check(
             "asr-backend-parakeet",
             "pass",
-            f"Parakeet CoreML backend is available at {status['model_dir']}.",
+            f"Parakeet CoreML backend is available at {status['model_dir']}.{_revision_note(status['model_dir'])}",
         )
     return _check(
         "asr-backend-parakeet",
@@ -276,6 +277,13 @@ def _check_asr_backend_parakeet() -> dict[str, object]:
     )
 
 
+def _revision_note(model_dir: object) -> str:
+    """A sentence saying the download revision of a model folder is unknown, or nothing."""
+    if recorded_revision(Path(str(model_dir))) is not None:
+        return ""
+    return " Its download revision is unknown (`swinydl bootstrap-models --force` downloads the pinned one and records it)."
+
+
 def _check_diarization_backend() -> dict[str, object]:
     """Report whether the local CoreML diarization runner can be used."""
     status = diarizer_backend_status()
@@ -284,7 +292,7 @@ def _check_diarization_backend() -> dict[str, object]:
         return _check(
             "diarization-backend-coreml",
             "pass",
-            f"Local CoreML diarization backend is available at {status['model_dir']}.",
+            f"Local CoreML diarization backend is available at {status['model_dir']}.{_revision_note(status['model_dir'])}",
         )
     return _check(
         "diarization-backend-coreml",

@@ -384,6 +384,14 @@ def _parakeet_runner_package_dir() -> Path:
     return Path(__file__).resolve().parents[1] / "swift" / "ParakeetCoreMLRunner"
 
 
+def recorded_revision(directory: Path) -> str | None:
+    """The download revision `bootstrap-models` wrote beside the model files, or None."""
+    try:
+        return (directory / REVISION_FILENAME).read_text(encoding="utf-8").strip() or None
+    except OSError:
+        return None
+
+
 def model_revisions(*, diarized: bool) -> dict[str, str | None]:
     """The recorded download revision of each model a speech run used (None if not recorded)."""
     used = {"parakeet": _parakeet_coreml_model_dir()}
@@ -391,10 +399,7 @@ def model_revisions(*, diarized: bool) -> dict[str, str | None]:
         used["diarizer"] = _diarizer_coreml_model_dir()
     revisions: dict[str, str | None] = {}
     for name, directory in used.items():
-        try:
-            revisions[name] = (directory / REVISION_FILENAME).read_text(encoding="utf-8").strip() or None
-        except OSError:
-            revisions[name] = None
+        revisions[name] = recorded_revision(directory)
     return revisions
 
 

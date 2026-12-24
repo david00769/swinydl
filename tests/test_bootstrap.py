@@ -64,6 +64,62 @@ class BootstrapTests(unittest.TestCase):
             },
         )
 
+    def _run_with_present_files(self, recorded):
+        calls = []
+
+        def fake_snapshot_download(**kwargs):
+            calls.append(kwargs)
+            return kwargs["local_dir"]
+
+        with tempfile.TemporaryDirectory() as temp_dir, patch(
+            "swinydl.bootstrap._snapshot_download", return_value=fake_snapshot_download
+        ), patch("swinydl.bootstrap._target_is_present", return_value=True):
+            if recorded is not None:
+                folder = Path(temp_dir) / PARAKEET_TARGET.local_dirname
+                folder.mkdir(parents=True)
+                (folder / "swinydl-revision.txt").write_text(recorded + "\n", encoding="utf-8")
+            report = bootstrap_models(target="parakeet", vendor_root=Path(temp_dir))
+        return report["results"][0], calls
+
+    def test_present_files_with_the_pinned_revision_are_skipped(self):
+        result, calls = self._run_with_present_files(PARAKEET_TARGET.revision)
+        self.assertEqual(calls, [])
+        self.assertTrue(result["skipped"])
+        self.assertEqual(result["revision"], PARAKEET_TARGET.revision)
+
+    def test_present_files_from_an_older_revision_are_downloaded_again(self):
+        result, calls = self._run_with_present_files("0" * 40)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0]["revision"], PARAKEET_TARGET.revision)
+        self.assertFalse(result["skipped"])
+        self.assertEqual(result["revision"], PARAKEET_TARGET.revision)
+
+    def test_present_files_with_no_record_are_kept_and_the_revision_is_reported_unknown(self):
+        result, calls = self._run_with_present_files(None)
+        self.assertEqual(calls, [])
+        self.assertTrue(result["skipped"])
+        self.assertIsNone(result["revision"])
+        self.assertIn("--force", result["note"])
+
+    def test_doctor_says_when_the_model_revision_is_unknown(self):
+        import os
+
+        from swinydl.health import _check_asr_backend_parakeet
+
+        with tempfile.TemporaryDirectory() as temp_dir, patch.dict(
+            os.environ, {"ECHO360_PARAKEET_COREML_DIR": temp_dir}
+        ), patch("swinydl.health.parakeet_backend_available", return_value=True), patch(
+            "swinydl.health.parakeet_backend_status", return_value={"model_dir": temp_dir}
+        ):
+            unknown = _check_asr_backend_parakeet()
+            (Path(temp_dir) / "swinydl-revision.txt").write_text("a" * 40 + "\n", encoding="utf-8")
+            known = _check_asr_backend_parakeet()
+
+        self.assertEqual(unknown["status"], "pass")
+        self.assertIn("revision is unknown", unknown["summary"])
+        self.assertIn("bootstrap-models --force", unknown["summary"])
+        self.assertNotIn("unknown", known["summary"])
+
     def test_the_bootstrap_lock_lives_beside_the_models_whatever_the_temp_folder(self):
         import os
 

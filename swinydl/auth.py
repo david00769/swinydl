@@ -11,6 +11,7 @@ from dataclasses import asdict
 from http.cookiejar import CookieJar, MozillaCookieJar
 from pathlib import Path
 from urllib.parse import urlsplit
+import os
 import time
 import uuid
 
@@ -68,6 +69,8 @@ class CookieSession(AuthenticatedSession):
     def cookie_file(self) -> str:
         """Write exported cookies to a Netscape-format file for yt-dlp."""
         cookie_path = _cookie_file_path()
+        # Created owner-only before any cookie is written; jar.save then reuses this file.
+        os.close(os.open(cookie_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
         jar = MozillaCookieJar(str(cookie_path))
         for cookie in self.cookies:
             payload = asdict(cookie)
@@ -197,4 +200,5 @@ def _cookies_from_jar(jar: CookieJar) -> list[BrowserCookie]:
 def _cookie_file_path() -> Path:
     directory = temp_dir() / "cookies"
     directory.mkdir(parents=True, exist_ok=True)
+    directory.chmod(0o700)
     return directory / f"swinydl-cookies-{uuid.uuid4().hex}.txt"

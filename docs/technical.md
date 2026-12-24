@@ -16,7 +16,7 @@ For installing and using the app, see the [README](https://github.com/david00769
 1. You pick lessons in the extension popup.
 2. The extension exports only the cookies Safari would send to the course page and the source page (`browser.cookies.getAll({url})` for each URL).
 3. It writes a job manifest with those cookies into the app-group container and opens the app.
-   The file is owner-only. The app replaces the cookies with an empty list when the job succeeds and 24 hours after it fails (`Shared/Sources/JobCleanup.swift`), and marks a job left `running` or `launching` at launch as failed.
+   The file is owner-only. The app replaces the cookies with an empty list when the job succeeds and 24 hours after it fails (`Shared/Sources/JobCleanup.swift`), also for a job that never started, 24 hours after it was created, and for an unreadable status file by its age. It marks a job left `running` or `launching` as failed only when its backend is gone: the app locks the job's log file, the backend inherits the lock, and a job whose lock can be taken has no backend (`Shared/Sources/JobLogs.swift`).
 4. The app runs `swinydl process-manifest` on the manifest. Jobs wait until an output folder is chosen.
 5. The backend writes progress to a status file next to the manifest. The app shows it. If the job stops for any reason, the status becomes `failed` and holds the error message; the backend then exits non-zero.
 

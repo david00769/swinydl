@@ -6,12 +6,14 @@ import Foundation
 enum ReleaseChecksum {
     enum Failure: Error, Equatable, LocalizedError {
         case missing
+        case unavailable
         case malformed
         case mismatch
 
         var errorDescription: String? {
             switch self {
             case .missing: return "The release has no checksum file for this download, so SWinyDL did not open it."
+            case .unavailable: return "SWinyDL could not download the checksum, so it could not check the update. Try again."
             case .malformed: return "The release checksum file could not be read, so SWinyDL did not open the download."
             case .mismatch: return "The download does not match the published checksum, so SWinyDL deleted it and did not open it."
             }

@@ -56,6 +56,35 @@ final class JobLogsTests: XCTestCase {
         XCTAssertFalse(arguments.joined(separator: " ").contains(secret))
     }
 
+    func testALiveBackendHoldsTheLogEvenAfterTheAppClosesItsHandle() throws {
+        let log = JobLogs.logURL(directory: directory, manifestURL: directory.appendingPathComponent("job.json"))
+        XCTAssertFalse(JobLogs.backendIsAlive(logURL: log), "no log, no backend")
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        process.arguments = ["30"]
+        let handle = try JobLogs.attach(to: process, logURL: log, now: now)
+        try process.run()
+        try handle.close()
+        defer { if process.isRunning { process.terminate(); process.waitUntilExit() } }
+        XCTAssertTrue(JobLogs.backendIsAlive(logURL: log))
+        process.terminate()
+        process.waitUntilExit()
+        XCTAssertFalse(JobLogs.backendIsAlive(logURL: log))
+    }
+
+    func testABackendThatIsKilledOutrightIsNotAlive() throws {
+        let log = JobLogs.logURL(directory: directory, manifestURL: directory.appendingPathComponent("job.json"))
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        process.arguments = ["30"]
+        let handle = try JobLogs.attach(to: process, logURL: log, now: now)
+        try process.run()
+        try handle.close()
+        kill(process.processIdentifier, SIGKILL)
+        process.waitUntilExit()
+        XCTAssertFalse(JobLogs.backendIsAlive(logURL: log))
+    }
+
     func testLogsOlderThan30DaysAreRemoved() throws {
         let old = directory.appendingPathComponent("old.log")
         let recent = directory.appendingPathComponent("recent.log")

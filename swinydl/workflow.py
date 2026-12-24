@@ -688,6 +688,24 @@ def _write_manifest_failure(manifest: ProcessManifest | None, path: Path | str, 
     text only: manifests carry cookies, which must never be copied into a status or a log.
     """
     now = now_utc().isoformat() + "Z"
+    status_path = status_path_for_manifest((manifest.manifest_path if manifest else None) or path)
+    recorded = _read_recorded_status(status_path)
+    if recorded is not None:
+        # A late failure goes on top of what the run already recorded, lessons included.
+        recorded["overall_status"] = "failed"
+        recorded["error"] = message
+        recorded["detail"] = message
+        recorded["updated_at"] = now
+        for lesson in recorded.get("lessons", []):
+            if lesson.get("status") not in ("success", "failed", "skipped"):
+                lesson["status"] = "failed"
+                lesson["error"] = message
+        recorded["events"] = [*recorded.get("events", []), {"timestamp": now, "level": "error", "message": message}]
+        try:
+            status_path.write_text(json_dumps(recorded) + "\n", encoding="utf-8")
+        except OSError:
+            pass
+        return
     status = build_job_status(
         job_id=uuid.uuid4().hex[:12],
         command="process-manifest",
@@ -708,9 +726,18 @@ def _write_manifest_failure(manifest: ProcessManifest | None, path: Path | str, 
         error=message,
     )
     try:
-        write_job_status(status_path_for_manifest((manifest.manifest_path if manifest else None) or path), status)
+        write_job_status(status_path, status)
     except OSError:
         pass
+
+
+def _read_recorded_status(status_path: Path) -> dict | None:
+    """The status the run already wrote, or None when there is none or it cannot be read."""
+    try:
+        recorded = json.loads(Path(status_path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return recorded if isinstance(recorded, dict) and recorded.get("lessons") else None
 
 
 def _cli_session(url: str, options: SelectionOptions) -> CookieSession:

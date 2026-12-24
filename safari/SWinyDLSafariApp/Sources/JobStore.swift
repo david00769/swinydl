@@ -56,7 +56,6 @@ final class JobStore: ObservableObject {
     func start() {
         if !launchSweepDone {
             launchSweepDone = true
-            _ = JobCleanup.failInterruptedJobs(directory: SWinyDLBridge.manifestsDirectory(), now: Date())
             _ = JobLogs.removeExpired(in: SWinyDLBridge.logsDirectory(), now: Date())
         }
         refresh()
@@ -87,6 +86,8 @@ final class JobStore: ObservableObject {
             (lhs.status?.updatedAt ?? "") > (rhs.status?.updatedAt ?? "")
         })
 
+        // A backend outlives the app, so a job is failed only when its backend is really gone.
+        _ = JobCleanup.failInterruptedJobs(directory: manifestsDir, now: Date()) { [self] in backendIsAlive(manifestURL: $0) }
         cookieFreeManifests.formUnion(
             JobCleanup.sweep(directory: manifestsDir, now: Date(), skipping: cookieFreeManifests)
         )
@@ -109,8 +110,15 @@ final class JobStore: ObservableObject {
         }
     }
 
+    private func backendIsAlive(manifestURL: URL) -> Bool {
+        let id = manifestURL.deletingPathExtension().lastPathComponent
+        if launchedProcesses[id]?.isRunning == true { return true }
+        return JobLogs.backendIsAlive(
+            logURL: JobLogs.logURL(directory: SWinyDLBridge.logsDirectory(), manifestURL: manifestURL))
+    }
+
     func start(job: JobEnvelope) {
-        if let process = launchedProcesses[job.id], process.isRunning {
+        if backendIsAlive(manifestURL: job.manifestURL) {
             appendStatusEvent(
                 job: job,
                 level: "info",
@@ -127,11 +135,15 @@ final class JobStore: ObservableObject {
     }
 
     func remove(job: JobEnvelope) {
-        for url in JobCleanup.removableFiles(manifestURL: job.manifestURL) {
+        let removable = JobCleanup.removableFiles(manifestURL: job.manifestURL)
+        for url in removable {
             try? FileManager.default.removeItem(at: url)
         }
-        try? FileManager.default.removeItem(
-            at: JobLogs.logURL(directory: SWinyDLBridge.logsDirectory(), manifestURL: job.manifestURL))
+        // The log goes only with a job that could be removed.
+        if !removable.isEmpty {
+            try? FileManager.default.removeItem(
+                at: JobLogs.logURL(directory: SWinyDLBridge.logsDirectory(), manifestURL: job.manifestURL))
+        }
         cookieFreeManifests.remove(job.manifestURL.lastPathComponent)
         cleanupLaunchState(for: job.id)
         refresh()
@@ -562,7 +574,7 @@ final class JobStore: ObservableObject {
         if !force {
             guard !runningJobs.contains(job.id) else { return }
         }
-        if let process = launchedProcesses[job.id], process.isRunning {
+        if backendIsAlive(manifestURL: job.manifestURL) {
             return
         }
         runningJobs.insert(job.id)

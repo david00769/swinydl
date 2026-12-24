@@ -115,6 +115,53 @@ class ManifestTests(unittest.TestCase):
         self.assertIn("sessionid", content)
         self.assertIn(".echo360.org.au", content)
 
+    def test_cookie_file_is_owner_only_from_the_start(self):
+        import os
+        import stat
+
+        session = CookieSession(
+            [BrowserCookie(name="sessionid", value="abc123", domain=".echo360.org.au", secure=True)]
+        )
+        old_umask = os.umask(0o022)
+        self.addCleanup(os.umask, old_umask)
+        modes = []
+        real_open = os.open
+
+        def recording_open(path, flags, mode=0o777, **kwargs):
+            if str(path).endswith(".txt") and "swinydl-cookies" in str(path):
+                modes.append((flags, mode))
+            return real_open(path, flags, mode, **kwargs)
+
+        with patch("swinydl.auth.os.open", side_effect=recording_open):
+            cookie_file = Path(session.cookie_file())
+        self.addCleanup(cookie_file.unlink, missing_ok=True)
+        first_flags, first_mode = modes[0]
+        self.assertTrue(first_flags & os.O_EXCL, "the file is created new, before any cookie is written")
+        self.assertTrue(all(mode == 0o600 for _, mode in modes), modes)
+        self.assertEqual(stat.S_IMODE(cookie_file.stat().st_mode), 0o600)
+        self.assertEqual(stat.S_IMODE(cookie_file.parent.stat().st_mode) & 0o077, 0)
+
+    def test_a_late_failure_keeps_the_lessons_already_recorded(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            manifest_path = Path(temp_dir) / "job.json"
+            manifest_path.write_text(json.dumps(manifest_payload(temp_dir)), encoding="utf-8")
+            from swinydl.models import TranscriptSegment
+
+            with patch("swinydl.workflow.load_native_caption_segments") as load_native, patch(
+                "swinydl.workflow._write_run_manifest", side_effect=RuntimeError("late boom")
+            ):
+                load_native.return_value = [TranscriptSegment(start=0.0, end=1.0, text="Hello world")]
+                with self.assertRaises(RuntimeError):
+                    process_manifest(manifest_path)
+            status = json.loads(status_path_for_manifest(manifest_path).read_text(encoding="utf-8"))
+
+        self.assertEqual(status["overall_status"], "failed")
+        self.assertIn("late boom", status["error"])
+        self.assertEqual(len(status["lessons"]), 1)
+        self.assertEqual(status["lessons"][0]["stage"], "done")
+        self.assertEqual(status["total_lessons"], 1)
+        self.assertEqual(status["completed_lessons"], 1)
+
     def test_process_manifest_uses_manifest_course_and_writes_status(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             manifest_path = Path(temp_dir) / "job.json"

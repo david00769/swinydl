@@ -94,7 +94,7 @@ Transcripts go to the output folder you chose in the app. You can change it unde
 
 Jobs started from Safari keep their temporary downloads, converted audio, job files and logs in the app's shared app-group container, not in your output folder. SWinyDL deletes each lesson's temporary media after transcription unless you asked to keep it.
 
-A job file holds the login cookies Safari sent, and the job needs them only while it runs. SWinyDL removes them from a job file as soon as the job succeeds, and 24 hours after it fails, so that `Retry` works for a day. It does the same check each time it starts. A job that was still running when the app quit is marked failed at the next start. `Retry` on a job whose cookies are gone asks you to queue the lessons again from Safari. `Remove` on a finished job deletes its job, status and log files.
+A job file holds the login cookies Safari sent, and the job needs them only while it runs. SWinyDL removes them from a job file as soon as the job succeeds, and 24 hours after it fails, so that `Retry` works for a day. A job that never started (no output folder, Python missing) loses them 24 hours after it was queued. The app does these checks while it is open, so nothing is cleared while the app stays closed. A backend keeps running if you quit the app; the app shows its progress again when you reopen it, and marks a job failed only when its backend is gone. `Retry` on a job whose cookies are gone asks you to queue the lessons again from Safari. `Remove` on a finished job deletes its job, status and log files.
 
 The app writes everything the Python backend prints, tracebacks included, to `Logs/<job-id>.log` in that container, and deletes logs older than 30 days at each start.
 

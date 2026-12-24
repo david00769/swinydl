@@ -24,9 +24,26 @@ enum JobLogs {
         let handle = try FileHandle(forWritingTo: logURL)
         try handle.seekToEnd()
         try handle.write(contentsOf: Data("--- \(ISO8601DateFormatter().string(from: now)) backend started\n".utf8))
+        // The child inherits this open file, and the lock with it. Failing to lock is not fatal.
+        _ = flock(handle.fileDescriptor, LOCK_EX | LOCK_NB)
         process.standardOutput = handle
         process.standardError = handle
         return handle
+    }
+
+    /// True while some process still holds the job's log open with the lock `attach` took. The
+    /// backend inherits that open file, so the lock lasts as long as the backend and any helper
+    /// it started, also after the app quit or crashed, and there is no process id to go stale.
+    /// A second open of the same file conflicts with it, so trying the lock tells the two cases apart.
+    static func backendIsAlive(logURL: URL) -> Bool {
+        let descriptor = open(logURL.path, O_RDONLY)
+        guard descriptor >= 0 else { return false }
+        defer { close(descriptor) }
+        if flock(descriptor, LOCK_EX | LOCK_NB) == 0 {
+            flock(descriptor, LOCK_UN)
+            return false
+        }
+        return errno == EWOULDBLOCK
     }
 
     /// Deletes log files last written more than `maxAge` ago. Returns the names removed.

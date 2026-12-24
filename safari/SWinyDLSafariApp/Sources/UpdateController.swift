@@ -208,9 +208,13 @@ private enum GitHubReleaseService {
         }
 
         var checksumText: String?
-        if let checksumAsset = release.checksumAsset(for: asset),
-           let (data, checksumResponse) = try? await URLSession.shared.data(from: checksumAsset.browserDownloadURL),
-           (checksumResponse as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true {
+        if let checksumAsset = release.checksumAsset(for: asset) {
+            // The release lists a checksum, so failing to fetch it is a network problem, not a missing file.
+            guard let (data, checksumResponse) = try? await URLSession.shared.data(from: checksumAsset.browserDownloadURL),
+                  (checksumResponse as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true
+            else {
+                throw ReleaseChecksum.Failure.unavailable
+            }
             checksumText = String(data: data, encoding: .utf8)
         }
         try ReleaseChecksum.verify(fileURL: temporaryURL, fileName: asset.name, checksumText: checksumText)

@@ -56,4 +56,10 @@ final class ReleaseChecksumTests: XCTestCase {
     func testChecksumNameFollowsTheDownload() {
         XCTAssertEqual(ReleaseChecksum.checksumName(for: "App.dmg"), "App.dmg.sha256")
     }
+
+    func testAChecksumThatCouldNotBeDownloadedIsNotReportedAsMissing() {
+        let unavailable = ReleaseChecksum.Failure.unavailable.errorDescription ?? ""
+        XCTAssertTrue(unavailable.contains("Try again"))
+        XCTAssertNotEqual(unavailable, ReleaseChecksum.Failure.missing.errorDescription)
+    }
 }

@@ -83,9 +83,9 @@ final class JobCleanupTests: XCTestCase {
         XCTAssertFalse(try containsSecret(late.manifest))
     }
 
-    func testRunningQueuedAndStatuslessJobsAreUntouched() throws {
+    func testRunningJobsAreNeverTouched() throws {
         var untouched: [URL] = []
-        for (id, status) in [("run", "running"), ("launch", "launching"), ("queue", "queued"), ("retry", "retry_requested"), ("none", nil)] {
+        for (id, status) in [("run", "running"), ("launch", "launching")] {
             untouched.append(try makeJob(id, status: status, finishedAgo: 90 * 3600).manifest)
         }
         let bytes = try untouched.map { try Data(contentsOf: $0) }
@@ -93,11 +93,63 @@ final class JobCleanupTests: XCTestCase {
         XCTAssertEqual(try untouched.map { try Data(contentsOf: $0) }, bytes)
     }
 
-    func testUnreadableStatusLeavesTheJobAlone() throws {
-        let job = try makeJob("half", status: "success")
-        try Data("{\"overall_stat".utf8).write(to: job.status)
-        XCTAssertEqual(JobCleanup.sweep(directory: directory, now: now), [])
-        XCTAssertTrue(try containsSecret(job.manifest))
+    func testAJobThatNeverStartedLosesItsCookiesAfter24HoursOnly() throws {
+        // Queued, retry requested, or no status at all: age counts from the status file, or from the job file.
+        let queued = try makeJob("queue", status: "queued", finishedAgo: 23 * 3600)
+        let queuedOld = try makeJob("queue-old", status: "queued", finishedAgo: 25 * 3600)
+        let retry = try makeJob("retry", status: "retry_requested", finishedAgo: 25 * 3600)
+        let none = try makeJob("none", status: nil)
+        let noneOld = try makeJob("none-old", status: nil)
+        try FileManager.default.setAttributes(
+            [.creationDate: now.addingTimeInterval(-25 * 3600), .modificationDate: now.addingTimeInterval(-25 * 3600)],
+            ofItemAtPath: noneOld.manifest.path)
+        try FileManager.default.setAttributes(
+            [.creationDate: now.addingTimeInterval(-23 * 3600), .modificationDate: now.addingTimeInterval(-23 * 3600)],
+            ofItemAtPath: none.manifest.path)
+        let swept = JobCleanup.sweep(directory: directory, now: now)
+        XCTAssertEqual(swept, ["queue-old.json", "retry.json", "none-old.json"])
+        XCTAssertTrue(try containsSecret(queued.manifest))
+        XCTAssertTrue(try containsSecret(none.manifest))
+        XCTAssertFalse(try containsSecret(queuedOld.manifest))
+        XCTAssertNotNil(JobCleanup.retryBlocker(manifestURL: noneOld.manifest))
+    }
+
+    func testUnreadableStatusFollowsTheSameRuleFromTheFilesAge() throws {
+        let young = try makeJob("young", status: "success")
+        let old = try makeJob("old", status: "success")
+        for job in [young, old] { try Data("{\"overall_stat".utf8).write(to: job.status) }
+        try FileManager.default.setAttributes(
+            [.modificationDate: now.addingTimeInterval(-25 * 3600)], ofItemAtPath: old.status.path)
+        try FileManager.default.setAttributes(
+            [.modificationDate: now.addingTimeInterval(-3600)], ofItemAtPath: young.status.path)
+        XCTAssertEqual(JobCleanup.sweep(directory: directory, now: now), ["old.json"])
+        XCTAssertTrue(try containsSecret(young.manifest))
+    }
+
+    func testLeftoverTemporaryFilesAreRemovedAfterAnHour() throws {
+        let stale = directory.appendingPathComponent(".a.json.\(UUID().uuidString).tmp")
+        let fresh = directory.appendingPathComponent(".b.json.\(UUID().uuidString).tmp")
+        let other = directory.appendingPathComponent("notes.tmp")
+        for url in [stale, fresh, other] { try Data(secret.utf8).write(to: url) }
+        try FileManager.default.setAttributes(
+            [.modificationDate: now.addingTimeInterval(-2 * 3600)], ofItemAtPath: stale.path)
+        try FileManager.default.setAttributes(
+            [.modificationDate: now.addingTimeInterval(-600)], ofItemAtPath: fresh.path)
+        try FileManager.default.setAttributes(
+            [.modificationDate: now.addingTimeInterval(-2 * 3600)], ofItemAtPath: other.path)
+        _ = JobCleanup.sweep(directory: directory, now: now)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: stale.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: fresh.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: other.path))
+    }
+
+    func testWiderPermissionsBecomeOwnerOnlyAtTheFirstSweep() throws {
+        let running = try makeJob("run", status: "running", permissions: 0o644)
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: running.status.path)
+        _ = JobCleanup.sweep(directory: directory, now: now)
+        for url in [running.manifest, running.status] {
+            XCTAssertEqual(JobFiles.permissions(of: url), 0o600)
+        }
     }
 
     func testTwoJobsAtOnceOnlyTheFinishedOneChanges() throws {
@@ -120,16 +172,6 @@ final class JobCleanupTests: XCTestCase {
         XCTAssertEqual(JobCleanup.failInterruptedJobs(directory: missing, now: now), [])
     }
 
-    func testPermissionsAreKept() throws {
-        let owner = try makeJob("owner", status: "success", permissions: 0o600)
-        let group = try makeJob("group", status: "success", permissions: 0o640)
-        _ = JobCleanup.sweep(directory: directory, now: now)
-        for (url, expected) in [(owner.manifest, 0o600), (group.manifest, 0o640)] {
-            let mode = try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int
-            XCTAssertEqual(mode, expected)
-        }
-    }
-
     func testStrippedManifestStillOpensAsAJob() throws {
         let job = try makeJob("a", status: "success")
         _ = JobCleanup.sweep(directory: directory, now: now)
@@ -150,15 +192,26 @@ final class JobCleanupTests: XCTestCase {
         for job in [running, launching] {
             let status = try JSONDecoder.bridgeDecoder().decode(JobStatusPayload.self, from: Data(contentsOf: job.status))
             XCTAssertEqual(status.overallStatus, "failed")
-            XCTAssertTrue(status.error?.contains("closed") == true)
+            XCTAssertTrue(status.error?.contains("stopped") == true)
             XCTAssertEqual(status.events.last?.level, "error")
             XCTAssertEqual(status.lessons.first?.status, "failed")
         }
         XCTAssertEqual(try read(queued.status)["overall_status"] as? String, "queued")
         // Failed now, so the 24 hour rule applies from this moment.
         XCTAssertEqual(JobCleanup.sweep(directory: directory, now: now), [])
-        XCTAssertEqual(JobCleanup.sweep(directory: directory, now: now.addingTimeInterval(25 * 3600)), ["run.json", "launch.json"])
+        XCTAssertEqual(JobCleanup.sweep(directory: directory, now: now.addingTimeInterval(25 * 3600)), ["run.json", "launch.json", "queue.json"])
         XCTAssertFalse(try containsSecret(running.manifest))
+    }
+
+    func testAJobWhoseBackendIsStillAliveIsNotFailed() throws {
+        let alive = try makeJob("alive", status: "running")
+        let gone = try makeJob("gone", status: "running")
+        let changed = JobCleanup.failInterruptedJobs(directory: directory, now: now) { manifest in
+            manifest.lastPathComponent == "alive.json"
+        }
+        XCTAssertEqual(changed, ["gone.json"])
+        XCTAssertEqual(try read(alive.status)["overall_status"] as? String, "running")
+        XCTAssertEqual(try read(gone.status)["overall_status"] as? String, "failed")
     }
 
     // MARK: remove and retry

@@ -24,7 +24,7 @@ Job manifests, logs, temporary files and debug exports live in the app-group con
 
 ### Login data in job files
 
-The cookies in a job manifest are cleared by the app, so they are cleared only while the app is open: nothing is cleared while it stays closed. The rules, applied at each refresh (every two seconds) and at start:
+The cookies in a job manifest are cleared by the app, so they are cleared only while the app is open: nothing is cleared while it stays closed. The rules, applied at every refresh (every two seconds, and when the app starts):
 
 - a job that succeeded: at once;
 - a job that failed: 24 hours after it failed, so `Retry` works for a day;
@@ -36,7 +36,7 @@ Job and status files are made owner-only at the first sweep, and temporary files
 
 ### Backends that outlive the app
 
-The Python backend is a child process that keeps running if the app quits. The app opens each job's log file, takes an exclusive `flock` on it and gives it to the backend as stdout and stderr. The backend (and any helper it starts) inherits the lock, so the lock lasts exactly as long as the backend, also after an app crash. When the app starts, a `launching` or `running` job whose log lock can be taken has no backend and is marked failed; one whose lock is held is left alone, its progress is shown from its status file, and its cookies are cleared by the rules above when it finishes. `Start` and `Retry` do not start a second backend while the lock is held.
+The Python backend is a child process that keeps running if the app quits. The app opens each job's log file, takes an exclusive `flock` on it and gives it to the backend as stdout and stderr. The backend (and any helper it starts) inherits the lock, so the lock lasts exactly as long as the backend, also after an app crash. At every refresh, a `launching` or `running` job whose log lock can be taken has no backend and is marked failed; one whose lock is held is left alone, its progress is shown from its status file, and its cookies are cleared by the rules above when it finishes. `Start` and `Retry` do not start a second backend while the lock is held. A job that was already running when the app was updated to this version has no locked log, so it may be shown as failed once. A job whose cookies have been cleared is never launched: every launch checks for them, and the job is marked failed with a message to queue the lessons again from Safari.
 
 ### Logs
 

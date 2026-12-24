@@ -577,6 +577,12 @@ final class JobStore: ObservableObject {
         if backendIsAlive(manifestURL: job.manifestURL) {
             return
         }
+        // Every launch comes through here: a job whose login data is gone fails with a clear
+        // message instead of starting a backend that can only fail on the missing cookies.
+        if JobCleanup.failIfSignInCleared(manifestURL: job.manifestURL, now: Date()) {
+            cleanupLaunchState(for: job.id)
+            return
+        }
         runningJobs.insert(job.id)
         guard let outputRootURL else {
             markNeedsOutputFolder(job)

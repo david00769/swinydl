@@ -77,7 +77,7 @@ They go to the output folder you chose. To change it, use `Defaults > Output fol
 
 Completed lessons have buttons such as `Open Transcript` and `Open Folder`. `Open Outputs` in the `Workspace` panel opens the output folder.
 
-If a transcript already exists for a lesson, Start skips it unless you queue it again from the command line with `--force`. A failed lesson never overwrites a good transcript: the error is saved next to it as `<name>.failed.json`.
+If a transcript already exists for a lesson, the app skips it, and the app has no way to force a redo. To get a new transcript, move that lesson's `.json` file out of the output folder (it is the file that marks the lesson as done), then queue the lesson again from Safari. A failed lesson never overwrites a good transcript: the error is saved next to it as `<name>.failed.json`.
 
 Temporary downloads and converted audio stay in the app's own storage, not in your output folder. SWinyDL deletes them after each lesson unless you chose to keep media.
 

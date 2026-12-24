@@ -235,4 +235,54 @@ final class JobCleanupTests: XCTestCase {
         XCTAssertTrue(message.contains("Safari"))
         XCTAssertNotNil(JobCleanup.retryBlocker(manifestURL: directory.appendingPathComponent("gone.json")))
     }
+
+    // MARK: launching without cookies
+
+    private func stripCookies(_ job: (manifest: URL, status: URL)) throws {
+        var body = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: job.manifest)) as? [String: Any])
+        body["cookies"] = []
+        try JSONSerialization.data(withJSONObject: body).write(to: job.manifest)
+    }
+
+    private func statusObject(_ url: URL) throws -> [String: Any] {
+        try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+    }
+
+    func testClearedQueuedJobFailsInsteadOfLaunching() throws {
+        let job = try makeJob("queued", status: "queued")
+        try stripCookies(job)
+        XCTAssertTrue(JobCleanup.failIfSignInCleared(manifestURL: job.manifest, now: now))
+        let status = try statusObject(job.status)
+        XCTAssertEqual(status["overall_status"] as? String, "failed")
+        XCTAssertTrue((status["error"] as? String ?? "").contains("Safari"))
+        XCTAssertEqual((status["lessons"] as? [[String: Any]])?.first?["status"] as? String, "failed")
+        // Asked again (the next refresh) it is not a launch candidate any more.
+        XCTAssertTrue(JobCleanup.failIfSignInCleared(manifestURL: job.manifest, now: now))
+    }
+
+    func testClearedJobWithNoStatusGetsAFailedStatus() throws {
+        let job = try makeJob("nostatus", status: nil)
+        try stripCookies(job)
+        XCTAssertTrue(JobCleanup.failIfSignInCleared(manifestURL: job.manifest, now: now))
+        let status = try statusObject(job.status)
+        XCTAssertEqual(status["overall_status"] as? String, "failed")
+        XCTAssertTrue((status["error"] as? String ?? "").contains("Safari"))
+        XCTAssertEqual(status["job_id"] as? String, "nostatus")
+    }
+
+    func testNormalNewJobIsLeftToLaunch() throws {
+        let job = try makeJob("fresh", status: "queued")
+        XCTAssertFalse(JobCleanup.failIfSignInCleared(manifestURL: job.manifest, now: now))
+        XCTAssertEqual(try statusObject(job.status)["overall_status"] as? String, "queued")
+        let bare = try makeJob("bare", status: nil)
+        XCTAssertFalse(JobCleanup.failIfSignInCleared(manifestURL: bare.manifest, now: now))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: bare.status.path))
+    }
+
+    func testFinishedSuccessIsNotRewrittenAsFailed() throws {
+        let job = try makeJob("done", status: "success")
+        try stripCookies(job)
+        XCTAssertFalse(JobCleanup.failIfSignInCleared(manifestURL: job.manifest, now: now))
+        XCTAssertEqual(try statusObject(job.status)["overall_status"] as? String, "success")
+    }
 }

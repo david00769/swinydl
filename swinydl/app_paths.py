@@ -5,19 +5,9 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-APP_NAME = "swinydl"
-
-
-def app_support_dir() -> Path:
-    """Return the app support root under the user's Library directory."""
-    return Path.home() / "Library" / "Application Support" / APP_NAME
-
-
-def logs_dir() -> Path:
-    """Return the directory used for runtime logs."""
-    if override := _path_from_env("SWINYDL_LOG_ROOT"):
-        return override
-    return app_support_dir() / "logs"
+def logs_dir() -> Path | None:
+    """Return the log folder the app asked for, or None: the backend keeps no log folder of its own."""
+    return _path_from_env("SWINYDL_LOG_ROOT")
 
 
 def cache_dir() -> Path:
@@ -39,8 +29,9 @@ def default_output_root() -> Path:
 
 def ensure_runtime_dirs() -> None:
     """Create the runtime directories needed by the app if they do not exist."""
-    for directory in (app_support_dir(), logs_dir(), cache_dir()):
-        directory.mkdir(parents=True, exist_ok=True)
+    for directory in (logs_dir(), cache_dir()):
+        if directory is not None:
+            directory.mkdir(parents=True, exist_ok=True)
 
 
 def _path_from_env(name: str) -> Path | None:

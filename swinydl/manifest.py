@@ -26,7 +26,6 @@ def load_process_manifest(path: Path | str) -> ProcessManifest:
     return ProcessManifest(
         source_page_url=payload["source_page_url"],
         course_url=payload["course_url"],
-        host=payload.get("host") or "",
         selected_lesson_ids=tuple(payload.get("selected_lesson_ids") or ()),
         requested_action=payload.get("requested_action", "transcribe"),
         delete_downloaded_media=bool(payload.get("delete_downloaded_media", True)),

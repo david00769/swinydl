@@ -82,7 +82,7 @@ def transcribe_audio(
 ) -> tuple[list[TranscriptSegment], list[TranscriptWord], str | None, bool, str, str]:
     """Transcribe one normalized audio file and optionally label speaker turns."""
     resolved_backend = resolve_asr_backend(asr_backend)
-    diarization_ready, reason = diarization_runtime_status(require_token=True)
+    diarization_ready, reason = diarization_runtime_status()
 
     effective_diarization = False
     if diarization_mode == "on":
@@ -103,6 +103,8 @@ def transcribe_audio(
         if progress_callback is not None:
             progress_callback("diarizing", "Separating dominant speaker and audience turns.")
         segments, words = diarize_transcript(audio_path, segments, words)
+        # No speaker turns found means nothing was labelled, so the transcript is not diarized.
+        effective_diarization = any(segment.speaker for segment in segments)
 
     return segments, words, language, effective_diarization, resolved_backend, model_name
 
@@ -170,12 +172,8 @@ def parakeet_backend_status() -> dict[str, object]:
     return {"ready": True, "reason": None, "model_dir": str(model_dir)}
 
 
-def diarization_runtime_status(*, require_token: bool) -> tuple[bool, str | None]:
-    """Return whether local speaker diarization is ready.
-
-    The ``require_token`` parameter is retained for API compatibility with earlier
-    Python-based diarization paths. The local CoreML diarizer does not need a token.
-    """
+def diarization_runtime_status() -> tuple[bool, str | None]:
+    """Return whether local speaker diarization is ready. The local CoreML diarizer needs no token."""
     status = diarizer_backend_status()
     if not status["ready"]:
         return False, str(status["reason"])

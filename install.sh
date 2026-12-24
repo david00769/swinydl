@@ -408,6 +408,12 @@ fi
 sign_app_bundle
 register_safari_extension
 
+OLD_PROFILE_DIR="$HOME/Library/Application Support/swinydl/browser-profile"
+if [ -d "$OLD_PROFILE_DIR" ]; then
+  note "An old browser profile from an earlier version is still at: $OLD_PROFILE_DIR"
+  note "SWinyDL no longer uses it. It may hold sign-in data, so it is left alone; delete the folder yourself when you like."
+fi
+
 note "Running SWinyDL doctor..."
 # doctor exits 1 when a check failed. Show the report and go on: the app is installed either way.
 "$VENV_PYTHON" -m swinydl.main doctor || printf 'Warning: SWinyDL doctor reported a problem (see above). Setup continues; fix it before running a job.\n' >&2

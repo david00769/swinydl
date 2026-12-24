@@ -64,6 +64,18 @@ class BootstrapTests(unittest.TestCase):
             },
         )
 
+    def test_the_bootstrap_lock_lives_beside_the_models_whatever_the_temp_folder(self):
+        import os
+
+        with tempfile.TemporaryDirectory() as root:
+            vendor, scratch = Path(root) / "vendor", Path(root) / "scratch"
+            with patch.dict(os.environ, {"SWINYDL_TEMP_ROOT": str(scratch)}), patch(
+                "swinydl.bootstrap.default_vendor_root", return_value=vendor
+            ), patch("swinydl.bootstrap._missing_default_targets", return_value=None):
+                ensure_runtime_model_artifacts("process")
+            self.assertTrue((vendor / ".bootstrap.lock").exists())
+            self.assertFalse(scratch.exists())
+
     def test_cli_bootstrap_models_routes_to_bootstrap_helper(self):
         with patch("swinydl.bootstrap.bootstrap_models", return_value={"results": []}) as bootstrap_fn:
             exit_code = main.main(["bootstrap-models"])

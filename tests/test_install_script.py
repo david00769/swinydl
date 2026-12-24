@@ -14,6 +14,11 @@ class InstallScriptTests(unittest.TestCase):
             cwd=REPO_ROOT,
         )
 
+    def test_install_script_reports_an_old_browser_profile_but_never_deletes_it(self):
+        script = (Path(__file__).resolve().parents[1] / "install.sh").read_text(encoding="utf-8")
+        self.assertIn("swinydl/browser-profile", script)
+        self.assertNotIn("rm -r", script.split("OLD_PROFILE_DIR=")[1].split("Running SWinyDL doctor")[0])
+
     def test_install_script_goes_on_when_doctor_reports_a_problem(self):
         lines = (REPO_ROOT / "install.sh").read_text(encoding="utf-8").splitlines()
         doctor = [line for line in lines if line.startswith('"$VENV_PYTHON" -m swinydl.main doctor')]

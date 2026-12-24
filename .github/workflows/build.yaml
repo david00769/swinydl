@@ -11,19 +11,14 @@ jobs:
     runs-on: macos-latest
     steps:
     - uses: actions/checkout@v4
-    - uses: actions/setup-python@v5
-      with:
-        python-version: "3.11"
-    - name: Install minimal test dependencies
-      run: |
-        python -m pip install --upgrade pip
-        python -m pip install --no-deps -e .
-        python -m pip install huggingface-hub requests yt-dlp pytest
+    - uses: astral-sh/setup-uv@v5
+    - name: Install the locked dependencies
+      run: uv sync --frozen --python 3.11
     - name: CLI help
-      run: python -m swinydl.main --help
+      run: uv run --frozen swinydl --help
     - name: Doctor
       # Show the report. It does not fail the job: the runner has no ffmpeg and no CoreML models
       # (doctor downloads nothing), so a failed check is expected here.
-      run: python -m swinydl.main doctor || true
+      run: uv run --frozen swinydl doctor || true
     - name: Unit tests
-      run: python -m unittest discover -s tests -v
+      run: uv run --frozen python -m unittest discover -s tests -v

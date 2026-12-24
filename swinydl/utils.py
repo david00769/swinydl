@@ -3,7 +3,7 @@ from __future__ import annotations
 """Small shared helpers for dates, filesystem output, slugs, and JSON export."""
 
 from dataclasses import fields, is_dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from pathlib import Path
 import json
 import hashlib
@@ -26,7 +26,7 @@ def parse_date(value: str | None) -> date | None:
 
 def now_utc() -> datetime:
     """Return a second-precision UTC timestamp for manifests."""
-    return datetime.utcnow().replace(microsecond=0)
+    return datetime.now(timezone.utc).replace(microsecond=0, tzinfo=None)
 
 
 def slugify(value: str, max_length: int = 80) -> str:
@@ -92,14 +92,3 @@ def export_dataclass(value: object) -> object:
     if isinstance(value, dict):
         return {key: export_dataclass(item) for key, item in value.items()}
     return value
-
-
-def sort_lessons_newest_first(lessons: list[object], get_date) -> list[object]:
-    """Sort lessons with dated items first, newest to oldest."""
-    def sort_key(lesson: object) -> tuple[int, str]:
-        lesson_date = get_date(lesson)
-        if lesson_date is None:
-            return (1, "")
-        return (0, lesson_date)
-
-    return sorted(lessons, key=sort_key, reverse=True)

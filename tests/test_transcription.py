@@ -46,11 +46,24 @@ class TranscriptionPlatformTests(unittest.TestCase):
         self.assertFalse(status["ready"])
         self.assertIn("CoreML assets", status["reason"])
 
+    def test_a_run_where_no_speaker_turns_were_found_is_not_reported_as_diarized(self):
+        from swinydl.models import TranscriptSegment
+        from swinydl.transcription import transcribe_audio
+
+        segment = TranscriptSegment(start=0.0, end=1.0, text="Hello")
+        with patch("swinydl.transcription.diarization_runtime_status", return_value=(True, None)), patch(
+            "swinydl.transcription.transcribe_with_parakeet", return_value=([segment], [], "en", "model")
+        ), patch("swinydl.transcription._run_diarizer_coreml", return_value={"segments": []}):
+            *_, diarized, _backend, _model = transcribe_audio(
+                Path("audio.wav"), asr_backend="parakeet", diarization_mode="on"
+            )
+        self.assertFalse(diarized)
+
     def test_diarization_runtime_status_uses_local_coreml_backend(self):
         with patch("swinydl.transcription.find_swift_binary", return_value="/usr/bin/swift"), patch(
             "swinydl.transcription._diarizer_coreml_models_exist", return_value=True
         ):
-            ready, reason = diarization_runtime_status(require_token=False)
+            ready, reason = diarization_runtime_status()
         self.assertTrue(ready)
         self.assertIsNone(reason)
 

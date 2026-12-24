@@ -9,7 +9,6 @@ import os
 from pathlib import Path
 import shutil
 
-from .app_paths import cache_dir
 from .echo_exceptions import DependencyMissingError
 from .system import configure_runtime_ssl
 from .transcription import (
@@ -232,9 +231,10 @@ def _snapshot_download():
 @contextmanager
 def _bootstrap_lock():
     """Serialize model-layout normalization and auto-bootstrap across processes."""
-    lock_dir = cache_dir() / "locks"
+    # Beside the models, so the lock is the same whatever the working or temp folder.
+    lock_dir = default_vendor_root()
     lock_dir.mkdir(parents=True, exist_ok=True)
-    lock_path = lock_dir / "bootstrap.lock"
+    lock_path = lock_dir / ".bootstrap.lock"
     with lock_path.open("w", encoding="utf-8") as handle:
         fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
         try:

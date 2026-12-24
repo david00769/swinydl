@@ -26,7 +26,6 @@ SWinyDL downloads and transcribes Echo360 lecture recordings on Apple Silicon Ma
 - `./scripts/package_release.sh [vX.Y.Z]` builds the runtime-only DMG into `dist/`.
 - Releases: push a `v*` tag. That runs `.github/workflows/release-dmg.yaml`, which runs `scripts/package_release.sh` and attaches the DMG to the GitHub release. The tag sets the DMG name and the app version. `swinydl/version.py` and `safari/SWinyDLSafariExtension/Resources/WebExtension/manifest.json` also hold the version; keep them in step with the tag.
 - `docs/release-install.md` and `docs/user-guide.md` ship inside the DMG as `README.md` and `USER-GUIDE.md`, so links in them must be absolute URLs.
-- `./run.sh` runs the CLI from a pip-installed virtualenv in `_swinydlvenv/`. It is an alternative to `uv run`, not a separate workflow.
 - Tests: `uv run pytest`.
 - Safari app and extension sources live under `safari/`; the CoreML runner Swift package lives under `swift/ParakeetCoreMLRunner/`.
 - Primary docs: `README.md` and `docs/`.

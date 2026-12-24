@@ -279,7 +279,7 @@ def _check_asr_backend_parakeet() -> dict[str, object]:
 def _check_diarization_backend() -> dict[str, object]:
     """Report whether the local CoreML diarization runner can be used."""
     status = diarizer_backend_status()
-    ready, reason = diarization_runtime_status(require_token=False)
+    ready, reason = diarization_runtime_status()
     if diarizer_backend_available() and ready:
         return _check(
             "diarization-backend-coreml",

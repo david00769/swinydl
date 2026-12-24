@@ -648,7 +648,7 @@ def _local_file_key(output_root: Path, lesson, source: Path) -> str:
 
 def _resolve_transcript_source(options: ProcessOptions, lesson) -> str:
     """Choose between native captions and ASR for one lesson."""
-    diarization_ready, _ = diarization_runtime_status(require_token=False)
+    diarization_ready, _ = diarization_runtime_status()
     if options.diarization_mode == "on":
         return "asr"
     if options.diarization_mode == "auto" and diarization_ready:

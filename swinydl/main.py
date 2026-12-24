@@ -63,7 +63,6 @@ def build_parser() -> argparse.ArgumentParser:
         choices=("auto", "native", "asr"),
         default="auto",
     )
-    process_parser.add_argument("--force-asr", action="store_true")
     process_parser.add_argument("--keep-audio", action="store_true")
     process_parser.add_argument("--force", action="store_true")
 
@@ -136,7 +135,6 @@ def main(argv: list[str] | None = None) -> int:
                 before_date=parse_date(args.before_date),
                 latest=args.latest,
                 limit=args.limit,
-                json_output=args.json_output,
             )
             course = inspect_course(args.course_url, options)
             if args.json_output:
@@ -148,7 +146,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "process":
             from .workflow import process_course
 
-            transcript_source = "asr" if args.force_asr else args.transcript_source
+            transcript_source = args.transcript_source
             options = ProcessOptions(
                 output_root=Path(args.output or default_output_root()),
                 lesson_ids=tuple(args.lesson_id or ()),

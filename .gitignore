@@ -1,7 +1,7 @@
-_swinydlvenv
 .venv/
 swinydl-output/
 temp/
+vendor/.bootstrap.lock
 vendor/parakeet-tdt-0.6b-v3/
 vendor/parakeet-tdt-0.6b-v3-coreml/
 vendor/speaker-diarization-coreml/
@@ -11,76 +11,19 @@ tmp-youtube/
 tmp-youtube-tests/
 echo360Downloader.log
 
-# Byte-compiled / optimized / DLL files
+# Release build output
+bin/
+build/
+dist/
+
+# Python
 __pycache__/
 *.py[cod]
-
-# C extensions
-*.so
-
-# Distribution / packaging
-.Python
-env/
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
 *.egg-info/
-.installed.cfg
-*.egg
+.pytest_cache/
+.uv-cache/
 
-# PyInstaller
-#  Usually these files are written by a python script from a template
-#  before PyInstaller builds the exe, so as to inject date/other infos into it.
-*.manifest
-#*.spec
-
-# Installer logs
-pip-log.txt
-pip-delete-this-directory.txt
-
-# Unit test / coverage reports
-htmlcov/
-.tox/
-.coverage
-.cache
-nosetests.xml
-coverage.xml
-
-# Translations
-*.mo
-*.pot
-
-# Django stuff:
-*.log
-
-# Sphinx documentation
-docs/_build/
+# Xcode
 safari/SWinyDLSafari.xcodeproj/xcuserdata/
 safari/.build/
 *.xcuserstate
-
-# PyBuilder
-target/
-
-# appp specific folders
-bin/
-default_out_path/
-_browser_user_data_dir/
-
-
-venv/
-.uv-cache/
-.pytest_cache/
-.ruff_cache/
-.mypy_cache/
-.hypothesis/
-node_modules/
-.DS_Store
-.build/

@@ -15,7 +15,6 @@ from .models import CourseManifest, LessonAsset, LessonManifest, SelectionOption
 from .system import configure_runtime_ssl, https_error_hint
 from .utils import media_extension, parse_date
 
-DEFAULT_CLASSIC_HOST = "https://view.streaming.sydney.edu.au:8443"
 CAPTION_EXTENSIONS = {"vtt", "srt"}
 MEDIA_EXTENSIONS = {"m3u8", "mp4", "m4a", "aac", "mp3", "mov", "webm"}
 
@@ -35,12 +34,14 @@ def is_echo360_cloud_host(course_hostname: str | None) -> bool:
 
 def extract_course_uuid(course_url: str, using_echo360_cloud: bool) -> str:
     """Extract the course identifier used by the classic or cloud endpoints."""
+    # Search the path only: a hyphenated host name must not be read as the id.
+    path = course_url[len(extract_course_hostname(course_url) or ""):]
     pattern = (
         r"[^/]([0-9a-zA-Z]+[-])+[0-9a-zA-Z]+"
         if using_echo360_cloud
         else r"[^/]+(?=/$|$)"
     )
-    match = re.search(pattern, course_url)
+    match = re.search(pattern, path)
     if match is None:
         raise ValueError("Unable to parse a course identifier from the supplied Echo360 URL.")
     return match.group()
@@ -49,15 +50,11 @@ def extract_course_uuid(course_url: str, using_echo360_cloud: bool) -> str:
 def inspect_course(course_url: str, browser: AuthenticatedSession) -> CourseManifest:
     """Discover course metadata and lessons from an authenticated Echo360 session."""
     configure_runtime_ssl()
-    hostname = extract_course_hostname(course_url) or DEFAULT_CLASSIC_HOST
+    hostname = extract_course_hostname(course_url)
+    if hostname is None:
+        raise ValueError("Enter the full course URL, starting with https://.")
     platform = "cloud" if is_echo360_cloud_host(hostname) else "classic"
     course_uuid = extract_course_uuid(course_url, using_echo360_cloud=(platform == "cloud"))
-    full_course_url = (
-        course_url
-        if extract_course_hostname(course_url)
-        else f"{hostname}/ess/portal/section/{course_uuid}"
-    )
-    browser.ensure_access(full_course_url)
     session = browser.requests_session()
 
     if platform == "cloud":
@@ -70,7 +67,7 @@ def inspect_course(course_url: str, browser: AuthenticatedSession) -> CourseMani
         lessons, course_id, course_title = _parse_classic_lessons(payload)
 
     return CourseManifest(
-        source_url=full_course_url,
+        source_url=course_url,
         hostname=hostname,
         platform=platform,
         course_uuid=course_uuid,

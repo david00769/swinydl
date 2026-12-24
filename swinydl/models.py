@@ -78,8 +78,6 @@ class SelectionOptions:
 class InspectOptions(SelectionOptions):
     """Options for listing lessons and assets without downloading media."""
 
-    json_output: bool = False
-
 
 @dataclass
 class ProcessOptions(SelectionOptions):
@@ -124,7 +122,6 @@ class ProcessManifest:
 
     source_page_url: str
     course_url: str
-    host: str
     selected_lesson_ids: tuple[str, ...] = ()
     requested_action: str = "transcribe"
     delete_downloaded_media: bool = True

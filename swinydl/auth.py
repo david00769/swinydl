@@ -32,9 +32,6 @@ class AuthenticatedSession:
     def __exit__(self, exc_type, exc, tb) -> bool:
         return False
 
-    def ensure_access(self, url: str) -> None:
-        """Ensure the provided URL is reachable in the authenticated context."""
-
     def requests_session(self) -> requests.Session:
         """Return a requests session carrying the current authenticated cookies."""
         raise NotImplementedError

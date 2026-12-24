@@ -81,21 +81,26 @@ def swift_version() -> str | None:
     return first_line.strip() or None
 
 
+def _repo_root(base_dir: Path | None) -> Path:
+    """The folder holding `swinydl/`, not the working folder, unless a base is given."""
+    return (base_dir or Path(__file__).resolve().parents[1]).resolve()
+
+
 def safari_project_path(base_dir: Path | None = None) -> Path:
     """Return the generated Safari Xcode project path."""
-    root = (base_dir or Path.cwd()).resolve()
+    root = _repo_root(base_dir)
     return root / "safari" / "SWinyDLSafari.xcodeproj"
 
 
 def safari_project_spec_path(base_dir: Path | None = None) -> Path:
     """Return the Safari XcodeGen project spec path."""
-    root = (base_dir or Path.cwd()).resolve()
+    root = _repo_root(base_dir)
     return root / "safari" / "project.yml"
 
 
 def safari_built_app_path(base_dir: Path | None = None) -> Path:
     """Return the deterministic local build output path for the Safari wrapper app."""
-    root = (base_dir or Path.cwd()).resolve()
+    root = _repo_root(base_dir)
     return root / "safari" / ".build" / "Debug" / "SWinyDLSafariApp.app"
 
 

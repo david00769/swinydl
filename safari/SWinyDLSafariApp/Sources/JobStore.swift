@@ -43,14 +43,21 @@ final class JobStore: ObservableObject {
     @Published private(set) var modelBootstrapStatus = ModelBootstrapStatus.idle
     @Published private(set) var outputRootURL = SWinyDLBridge.selectedOutputRoot()
     @Published private(set) var outputFolderPermissionMessage: String?
+    @Published private(set) var jobNotice: String?
     @Published var preview: TranscriptPreview?
 
     private var timer: Timer?
     private var runningJobs: Set<String> = []
     private var launchedProcesses: [String: Process] = [:]
     private var outputAccessURLs: [String: URL] = [:]
+    private var cookieFreeManifests: Set<String> = []
+    private var launchSweepDone = false
 
     func start() {
+        if !launchSweepDone {
+            launchSweepDone = true
+            _ = JobCleanup.failInterruptedJobs(directory: SWinyDLBridge.manifestsDirectory(), now: Date())
+        }
         refresh()
         guard timer == nil else { return }
         timer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
@@ -78,6 +85,10 @@ final class JobStore: ObservableObject {
         .sorted(by: { lhs, rhs in
             (lhs.status?.updatedAt ?? "") > (rhs.status?.updatedAt ?? "")
         })
+
+        cookieFreeManifests.formUnion(
+            JobCleanup.sweep(directory: manifestsDir, now: Date(), skipping: cookieFreeManifests)
+        )
 
         for job in jobs {
             guard let status = job.status else {
@@ -114,8 +125,22 @@ final class JobStore: ObservableObject {
         refresh()
     }
 
+    func remove(job: JobEnvelope) {
+        for url in JobCleanup.removableFiles(manifestURL: job.manifestURL) {
+            try? FileManager.default.removeItem(at: url)
+        }
+        cookieFreeManifests.remove(job.manifestURL.lastPathComponent)
+        cleanupLaunchState(for: job.id)
+        refresh()
+    }
+
     func retry(job: JobEnvelope) {
         guard var status = job.status else { return }
+        if let blocker = JobCleanup.retryBlocker(manifestURL: job.manifestURL) {
+            jobNotice = blocker
+            return
+        }
+        jobNotice = nil
         status = JobStatusPayload(
             jobID: status.jobID,
             command: status.command,
@@ -160,6 +185,11 @@ final class JobStore: ObservableObject {
     }
 
     func retry(job: JobEnvelope, lesson: JobLessonStatus) {
+        if let blocker = JobCleanup.retryBlocker(manifestURL: job.manifestURL) {
+            jobNotice = blocker
+            return
+        }
+        jobNotice = nil
         guard let payload = try? loadManifestPayload(from: job.manifestURL) else { return }
         var manifest = payload
         manifest["selected_lesson_ids"] = [lesson.lessonID]
@@ -175,7 +205,7 @@ final class JobStore: ObservableObject {
         guard let data = try? JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .sortedKeys]) else {
             return
         }
-        try? data.write(to: retryManifestURL, options: .atomic)
+        try? JobFiles.write(data, to: retryManifestURL, permissions: JobFiles.ownerOnly)
         let retryStatus = JobStatusPayload(
             jobID: retryID,
             command: "process-manifest",
@@ -589,7 +619,7 @@ final class JobStore: ObservableObject {
         guard let data = try? JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .sortedKeys]) else {
             return
         }
-        try? data.write(to: url, options: .atomic)
+        try? JobFiles.write(data, to: url, permissions: JobFiles.permissions(of: url))
     }
 
     private func launch(job: JobEnvelope, force: Bool = false) {

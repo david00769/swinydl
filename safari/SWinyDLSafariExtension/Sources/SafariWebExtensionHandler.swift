@@ -91,7 +91,7 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
         let statusURL = SWinyDLBridge.statusURL(for: manifestURL)
 
         let data = try JSONSerialization.data(withJSONObject: manifestPayload, options: [.prettyPrinted, .sortedKeys])
-        try data.write(to: manifestURL, options: .atomic)
+        try JobFiles.write(data, to: manifestURL, permissions: JobFiles.ownerOnly)
 
         let selectedLessons = extractSelectedLessons(from: manifestPayload)
         let timestamp = ISO8601DateFormatter().string(from: Date())

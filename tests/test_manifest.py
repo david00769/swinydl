@@ -90,6 +90,19 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual(manifest.cookies, [])
         self.assertEqual(manifest.course.course_title, "Cloud Course")
 
+    def test_load_process_manifest_accepts_the_cookie_free_file_the_app_leaves(self):
+        # The app replaces the cookies with an empty list once a job has finished.
+        with tempfile.TemporaryDirectory() as temp_dir:
+            payload = manifest_payload(temp_dir)
+            payload["cookies"] = []
+            path = Path(temp_dir) / "job.json"
+            path.write_text(json.dumps(payload), encoding="utf-8")
+
+            manifest = load_process_manifest(path)
+
+        self.assertEqual(manifest.cookies, [])
+        self.assertEqual(manifest.selected_lesson_ids, ("lesson-1",))
+
     def test_cookie_session_exports_cookie_file(self):
         session = CookieSession(
             [BrowserCookie(name="sessionid", value="abc123", domain=".echo360.org.au", secure=True)]

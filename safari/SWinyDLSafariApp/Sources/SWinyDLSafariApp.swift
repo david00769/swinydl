@@ -517,6 +517,9 @@ private struct ContentView: View {
                 )
             )
         }
+        if let notice = store.jobNotice {
+            banners.append(AppBanner(icon: "key.slash", text: notice, tint: AppTheme.warning))
+        }
         if store.jobs.contains(where: { ($0.status?.error ?? "").contains("Python backend") }) {
             banners.append(
                 AppBanner(
@@ -654,6 +657,11 @@ private struct JobCard: View {
                             store.retry(job: job)
                         }
                         .disabled(job.status?.overallStatus != "failed")
+                        if isFinished {
+                            SecondaryActionButton(title: "Remove", systemImage: "trash", compact: true) {
+                                store.remove(job: job)
+                            }
+                        }
                         SecondaryActionButton(title: expanded ? "Hide" : "Details", systemImage: expanded ? "chevron.up" : "chevron.down", compact: true) {
                             expanded.toggle()
                         }
@@ -780,6 +788,10 @@ private struct JobCard: View {
 
     private var displayInfo: JobDisplayInfo {
         store.displayInfo(for: job)
+    }
+
+    private var isFinished: Bool {
+        ["success", "failed"].contains(job.status?.overallStatus ?? "")
     }
 
     private var canStart: Bool {

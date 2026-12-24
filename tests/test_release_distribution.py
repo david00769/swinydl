@@ -26,7 +26,11 @@ class ReleaseDistributionTests(unittest.TestCase):
         self.assertIn("dist/*.dmg", workflow)
 
     def test_package_release_contains_required_distribution_payload(self):
-        script = (REPO_ROOT / "scripts" / "package_release.sh").read_text(encoding="utf-8")
+        # The staging block lives in stage_release_files.sh (tests/test_release_staging.py runs it).
+        script = "\n".join(
+            (REPO_ROOT / "scripts" / name).read_text(encoding="utf-8")
+            for name in ("package_release.sh", "stage_release_files.sh")
+        )
 
         self.assertIn("SWinyDLSafariApp.app", script)
         self.assertIn("scripts/build_app.sh", script)

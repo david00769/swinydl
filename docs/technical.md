@@ -163,16 +163,16 @@ GitHub Releases are the update source. The app's update check reads the latest r
 
 Pushing a tag that starts with `v` runs `.github/workflows/release-dmg.yaml`. It installs `xcodegen`, runs `scripts/package_release.sh`, and attaches the unsigned `SWinyDL-vX.Y.Z.dmg` to the GitHub release. The workflow can also be run by hand with a version. Every run also uploads the DMG as a workflow artifact.
 
-`scripts/package_release.sh` builds a Release app and the two CoreML runners, then stages a runtime-only folder. The DMG contains:
+`scripts/package_release.sh` builds a Release app and the two CoreML runners, then stages a runtime-only folder with `scripts/stage_release_files.sh`, which the packaging test also runs without a build. The DMG contains:
 
 - `SWinyDLSafariApp.app`
 - `install.sh`, `pyproject.toml` and `uv.lock`
 - the `swinydl` Python package
 - `bin/parakeet-coreml-runner` and `bin/speaker-diarizer-coreml-runner`
-- `vendor/`, where setup puts the models
+- `vendor/`, empty: setup downloads the models into it
 - `WebExtension/` and `SWinyDL-WebExtension.zip`, for Safari's temporary-extension fallback
 - `README.md` (from [release-install.md](release-install.md)) and `USER-GUIDE.md` (from [user-guide.md](user-guide.md))
-- `LICENSE` and `THIRD_PARTY_NOTICES.md`
+- `LICENSE`, the licence texts in `LICENSES/` (including FluidAudio's) and `THIRD_PARTY_NOTICES.md`
 
 It does not contain the Xcode project, Swift sources, build scripts or tests.
 

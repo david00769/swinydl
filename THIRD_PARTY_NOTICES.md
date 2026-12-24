@@ -21,6 +21,12 @@ The project depends on third-party libraries installed through Python packaging,
 
 Those libraries are distributed under their own licenses through the Python ecosystem. See the package metadata in [pyproject.toml](pyproject.toml) and the resolved versions in [uv.lock](uv.lock).
 
+## Compiled Into The Runner Programs
+
+The two speech runners shipped in `bin/` (`parakeet-coreml-runner` and `speaker-diarizer-coreml-runner`) are built from `swift/ParakeetCoreMLRunner` and link the FluidAudio Swift library.
+
+- [FluidAudio](https://github.com/FluidInference/FluidAudio) by FluidInference, under the Apache License 2.0. The licence text is in [LICENSES/FluidAudio-Apache-2.0.txt](LICENSES/FluidAudio-Apache-2.0.txt). It is the version named in `swift/ParakeetCoreMLRunner/Package.resolved`.
+
 ## Staged CoreML Model Bundles
 
 ### ASR Bundle
@@ -53,5 +59,6 @@ License note:
 ## Distribution Guidance
 
 - Do not assume the repository MIT license applies to downloaded model bundles.
+- The release DMG ships an empty `vendor/` folder: the packaging step never copies model directories into it.
 - Do not commit or redistribute staged `vendor/` model directories unless you have verified the upstream license terms and any attribution requirements.
 - When in doubt, treat the public upstream model cards as the authoritative source for current model-license information.

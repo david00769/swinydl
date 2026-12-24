@@ -75,54 +75,16 @@ for runner in parakeet-coreml-runner speaker-diarizer-coreml-runner; do
   /usr/bin/codesign --force --sign - "$STAGE_ROOT/bin/$runner"
 done
 
-for path in \
-  install.sh \
-  pyproject.toml \
-  uv.lock \
-  LICENSE \
-  THIRD_PARTY_NOTICES.md
-do
-  [ -e "$path" ] || {
-    printf 'Missing required release file: %s\n' "$path" >&2
-    exit 1
-  }
-  ditto "$path" "$STAGE_ROOT/$path"
-done
-chmod +x "$STAGE_ROOT/install.sh"
-
-ditto docs/release-install.md "$STAGE_ROOT/README.md"
-ditto docs/user-guide.md "$STAGE_ROOT/USER-GUIDE.md"
-ditto safari/SWinyDLSafariExtension/Resources/WebExtension "$STAGE_ROOT/WebExtension"
-(
-  cd "$STAGE_ROOT"
-  /usr/bin/zip -qry SWinyDL-WebExtension.zip WebExtension
-)
-
-for dir in swinydl; do
-  [ -d "$dir" ] || {
-    printf 'Missing required runtime directory: %s\n' "$dir" >&2
-    exit 1
-  }
-  rsync -a \
-    --exclude '.cache/' \
-    --exclude '__pycache__/' \
-    "$dir" "$STAGE_ROOT/"
-done
-if [ -d vendor ]; then
-  rsync -a \
-    --exclude '.cache/' \
-    --exclude '__pycache__/' \
-    vendor "$STAGE_ROOT/"
-else
-  mkdir -p "$STAGE_ROOT/vendor"
-fi
-
-/usr/bin/xattr -cr "$STAGE_ROOT" 2>/dev/null || true
+"$REPO_ROOT/scripts/stage_release_files.sh" "$STAGE_ROOT"
 
 REQUIRED_PAYLOAD_PATHS=(
   "SWinyDLSafariApp.app"
   "SWinyDLSafariApp.app/Contents/PlugIns/SWinyDLSafariExtension.appex/Contents/Resources/manifest.json"
   "install.sh"
+  "LICENSE"
+  "LICENSES/MIT.txt"
+  "LICENSES/PolyForm-Noncommercial-1.0.0.md"
+  "THIRD_PARTY_NOTICES.md"
   "pyproject.toml"
   "uv.lock"
   "README.md"

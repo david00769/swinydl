@@ -70,11 +70,17 @@ def process_course(url: str, options: ProcessOptions) -> RunSummary:
 
 
 def process_manifest(path: Path | str) -> RunSummary:
-    """Run a manifest-launched Safari or native-wrapper job with the cookies it carries."""
-    manifest = load_process_manifest(path)
+    """Run a manifest-launched Safari or native-wrapper job with the cookies it carries.
+
+    Any failure that stops the job, expected or not, is first written to the job's status file
+    (the app reads that, not stderr) and then raised again so the process exits non-zero and
+    its traceback reaches the job log.
+    """
+    manifest: ProcessManifest | None = None
     previous_temp_root = os.environ.get("SWINYDL_TEMP_ROOT")
     previous_log_root = os.environ.get("SWINYDL_LOG_ROOT")
     try:
+        manifest = load_process_manifest(path)
         if manifest.temp_root:
             os.environ["SWINYDL_TEMP_ROOT"] = str(manifest.temp_root)
         if manifest.log_root:
@@ -96,13 +102,7 @@ def process_manifest(path: Path | str) -> RunSummary:
             keep_video=manifest.keep_video,
         )
         session = CookieSession(manifest.cookies)
-        try:
-            course = _course_from_manifest(session, manifest, options)
-        except Echo360Error as exc:
-            # The app reads the status file, not stderr; without this it can only say
-            # "exited with status 2".
-            _write_manifest_failure(manifest, path, options, str(exc))
-            raise
+        course = _course_from_manifest(session, manifest, options)
         return _process_course_with_session(
             session=session,
             source_page_url=manifest.source_page_url,
@@ -111,6 +111,9 @@ def process_manifest(path: Path | str) -> RunSummary:
             command="process-manifest",
             status_path=status_path_for_manifest(manifest.manifest_path or path),
         )
+    except Exception as exc:
+        _write_manifest_failure(manifest, path, f"{type(exc).__name__}: {exc}" if not isinstance(exc, Echo360Error) else str(exc))
+        raise
     finally:
         _restore_env("SWINYDL_TEMP_ROOT", previous_temp_root)
         _restore_env("SWINYDL_LOG_ROOT", previous_log_root)
@@ -654,16 +657,20 @@ def _resolve_transcript_source(options: ProcessOptions, lesson) -> str:
     return "native" if select_caption_asset(lesson) is not None else "asr"
 
 
-def _write_manifest_failure(manifest: ProcessManifest, path: Path | str, options: ProcessOptions, message: str) -> None:
-    """Record a job that failed before any lesson ran, so the app can show why."""
+def _write_manifest_failure(manifest: ProcessManifest | None, path: Path | str, message: str) -> None:
+    """Record a job that failed outside any single lesson, so the app can show why.
+
+    `manifest` is None when the manifest itself could not be read. The message is the exception's
+    text only: manifests carry cookies, which must never be copied into a status or a log.
+    """
     now = now_utc().isoformat() + "Z"
     status = build_job_status(
         job_id=uuid.uuid4().hex[:12],
         command="process-manifest",
         overall_status="failed",
-        course_title=(manifest.course.course_title if manifest.course else "") or "",
-        source_page_url=manifest.source_page_url,
-        output_root=options.output_root,
+        course_title=((manifest.course.course_title if manifest and manifest.course else "") or ""),
+        source_page_url=manifest.source_page_url if manifest else "",
+        output_root=(manifest.output_root if manifest and manifest.output_root else Path("")),
         total_lessons=0,
         completed_lessons=0,
         started_at=now,
@@ -671,13 +678,13 @@ def _write_manifest_failure(manifest: ProcessManifest, path: Path | str, options
         elapsed_seconds=0.0,
         lesson_snapshots=[],
         detail=message,
-        requested_action=options.requested_action,
-        diarization_mode=options.diarization_mode,
-        delete_downloaded_media=options.delete_downloaded_media,
+        requested_action=manifest.requested_action if manifest else "transcribe",
+        diarization_mode=manifest.diarization_mode if manifest else "on",
+        delete_downloaded_media=manifest.delete_downloaded_media if manifest else True,
         error=message,
     )
     try:
-        write_job_status(status_path_for_manifest(manifest.manifest_path or path), status)
+        write_job_status(status_path_for_manifest((manifest.manifest_path if manifest else None) or path), status)
     except OSError:
         pass
 

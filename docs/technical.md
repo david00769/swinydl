@@ -17,7 +17,7 @@ For installing and using the app, see the [README](https://github.com/david00769
 2. The extension exports only the cookies Safari would send to the course page and the source page (`browser.cookies.getAll({url})` for each URL).
 3. It writes a job manifest with those cookies into the app-group container and opens the app.
 4. The app runs `swinydl process-manifest` on the manifest. Jobs wait until an output folder is chosen.
-5. The backend writes progress to a status file next to the manifest. The app shows it.
+5. The backend writes progress to a status file next to the manifest. The app shows it. If the job stops for any reason, the status becomes `failed` and holds the error message; the backend then exits non-zero.
 
 Job manifests, logs, temporary files and debug exports live in the app-group container, in the `Jobs`, `Logs`, `Temp` and `DebugExports` folders. Transcripts go only to the output folder chosen in the app.
 

@@ -336,6 +336,11 @@ def _process_lesson(
     if not options.force:
         skipped = _skipped_if_already_done(lesson, txt_path, srt_path, json_path)
         if skipped is not None:
+            # The transcript is done; the request may still ask for the media as well.
+            if skipped.transcript_source == "asr" and _wants_kept_media(options):
+                paths, video_paths, skipped.warning = _keep_media(session, lesson, output_root, key, options)
+                skipped.artifacts.downloaded_media_paths = paths
+                skipped.artifacts.video_paths = video_paths
             return skipped
 
     transcript_source = _resolve_transcript_source(options, lesson)
@@ -418,24 +423,10 @@ def _process_lesson(
                 shutil.copy2(normalized_audio, audio_path)
             video_paths = []
             downloaded_media_paths: list[Path] = []
-            if options.requested_action == "download_and_transcribe":
-                if not options.delete_downloaded_media:
-                    try:
-                        stored_paths = download_lesson_media(
-                            session,
-                            lesson,
-                            output_root,
-                            media="both",
-                            file_stem=key,
-                        )
-                    except Exception as exc:
-                        # The transcript is already done; losing it to an expired media URL
-                        # during a long ASR run would be worse than not keeping the media.
-                        stored_paths = []
-                        media_warning = f"The transcript is ready, but downloading the media to keep failed: {exc}"
-                    downloaded_media_paths = stored_paths
-                    if options.keep_video:
-                        video_paths = [path for path in stored_paths if path.suffix.lower() == ".mp4"]
+            if _wants_kept_media(options):
+                downloaded_media_paths, video_paths, media_warning = _keep_media(
+                    session, lesson, output_root, key, options
+                )
 
         if status_callback is not None:
             status_callback(
@@ -579,6 +570,32 @@ def _process_local_media(
     finally:
         if temp_dir is not None:
             shutil.rmtree(temp_dir, ignore_errors=True)
+
+
+def _wants_kept_media(options: ProcessOptions) -> bool:
+    return options.requested_action == "download_and_transcribe" and not options.delete_downloaded_media
+
+
+def _keep_media(
+    session, lesson, output_root: Path, key: str, options: ProcessOptions
+) -> tuple[list[Path], list[Path], str | None]:
+    """Media files kept beside the transcript: (all files, video files, warning).
+
+    Files already in the output folder are listed and not downloaded again. A failed download
+    is a warning only: the transcript is the result and must not be lost to an expired media URL.
+    """
+    stored = sorted(
+        path for pattern in (f"{key}__audio.*", f"{key}__video.*") for path in output_root.glob(pattern) if path.is_file()
+    )
+    warning: str | None = None
+    if not stored:
+        try:
+            stored = download_lesson_media(session, lesson, output_root, media="both", file_stem=key)
+        except Exception as exc:
+            stored = []
+            warning = f"The transcript is ready, but downloading the media to keep failed: {exc}"
+    video = [path for path in stored if path.suffix.lower() == ".mp4"] if options.keep_video else []
+    return stored, video, warning
 
 
 def _read_json(path: Path) -> dict | None:
@@ -880,12 +897,19 @@ def _record_result_state(
         state["detail"] = "Existing TXT transcript reused."
         state["error"] = None
         state["transcript_files"] = [
-            str(result.artifacts.txt_path),
-            str(result.artifacts.srt_path),
-            str(result.artifacts.json_path),
+            str(path)
+            for path in (result.artifacts.txt_path, result.artifacts.srt_path, result.artifacts.json_path)
+            if path.exists()
         ]
         state["transcript_folder"] = str(result.artifacts.txt_path.parent)
+        state["retained_media_files"] = [str(path) for path in result.artifacts.downloaded_media_paths]
+        if result.warning:
+            state["detail"] = result.warning
+        elif result.artifacts.downloaded_media_paths:
+            state["detail"] = "Existing TXT transcript reused. Media saved."
         events.append((timestamp, "info", f"{result.lesson.title}: reused existing transcript artifacts."))
+        if result.warning:
+            events.append((timestamp, "error", f"{result.lesson.title}: {result.warning}"))
         return
     state["status"] = "failed"
     state["stage"] = "failed"

@@ -60,7 +60,7 @@ If `SWinyDL Safari` is not listed, quit and reopen `SWinyDLSafariApp.app` from t
 4. Click `Reload` if the lesson list looks stale.
 5. Choose lessons, or use `Check All` and `Uncheck All`.
 6. Click `Transcribe` for transcripts only.
-7. To keep the lesson media as well, turn off `Delete downloaded media after transcription` and click `Download + Transcribe`. With the checkbox on, the media is deleted after transcription either way.
+7. To keep the lesson media as well, turn off `Delete downloaded media after transcription` and click `Download + Transcribe`. With the checkbox on, the media is deleted after transcription either way. If the lesson already has a transcript, it is kept as it is and only the media is downloaded.
 8. The popup shows `Queued for transcription.` If the app did not open, it shows `Queued, but SWinyDL did not open.` Click `Open App`.
 
 The app shows each job's lessons, progress, current stage, elapsed time and any errors.

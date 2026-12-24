@@ -82,7 +82,7 @@ The app's `Readiness` panel shows whether the Safari handoff, the Parakeet ASR m
 2. Click the `SWinyDL Safari` toolbar button. Click `Reload` if the list looks stale.
 3. Choose lessons, or use `Check All` and `Uncheck All`.
 4. Click `Transcribe` for transcripts only.
-5. To keep the lesson media as well, turn off `Delete downloaded media after transcription` and click `Download + Transcribe`. With the checkbox on, the media is deleted after transcription either way.
+5. To keep the lesson media as well, turn off `Delete downloaded media after transcription` and click `Download + Transcribe`. With the checkbox on, the media is deleted after transcription either way. If the lesson already has a transcript, it is kept as it is and only the media is downloaded.
 6. The popup shows `Queued for transcription.` If the app did not open, the popup says `Queued, but SWinyDL did not open.` Click `Open App`.
 7. Watch progress in the app. Open finished transcripts from the job card.
 

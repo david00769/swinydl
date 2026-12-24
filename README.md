@@ -108,6 +108,8 @@ The app writes everything the Python backend prints, tracebacks included, to `Lo
 
 You can also download the latest DMG yourself from [GitHub Releases](https://github.com/david00769/swinydl/releases).
 
+The app keeps a downloaded DMG only if its SHA-256 matches the `.sha256` file published with the release. That catches a damaged or incomplete download. It does not protect against a replaced release, because the checksum comes from the same release. If the checksum cannot be downloaded the app says so and asks you to try again.
+
 ## Troubleshooting
 
 The app's `Diagnostics` panel has three tools:
@@ -202,6 +204,14 @@ uv run swinydl transcribe /path/to/lecture.mp4      # a local file; no cookies n
 uv run swinydl bootstrap-models                     # download the speech models
 uv run swinydl doctor                               # check the runtime
 ```
+
+Exit codes: `0` when everything succeeded (skipped lessons count as success), `1` when a lesson or file failed or a `doctor` check failed, `2` when an error such as a bad option or missing cookies stopped the command. `process` and `transcribe` skip an output that already holds a successful transcript unless you pass `--force`; a failed run writes `<name>.failed.json` and never replaces a successful `.json`. `download` takes `--media` and the course filters only (its old `--force`, `--keep-audio` and `--keep-video` options were removed).
+
+Kept media (Download + Transcribe with `Delete downloaded media after transcription` off) is saved beside the transcript as `<name>__audio.<ext>` and `<name>__video.<ext>`. Files already finished there are not fetched again.
+
+Speech models are pinned to a Hugging Face revision recorded in `swinydl-revision.txt` beside the model files and in each transcript's `model_revisions`. The files each model needs are listed once in `swinydl/model_files.json`.
+
+Tests: `uv run pytest`, `(cd safari && npm test)` and `swift test --package-path safari`.
 
 From the command line, output goes to `swinydl-output/` in the current folder unless you pass `--output`.
 

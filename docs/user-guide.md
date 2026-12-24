@@ -77,6 +77,8 @@ They go to the output folder you chose. To change it, use `Defaults > Output fol
 
 Completed lessons have buttons such as `Open Transcript` and `Open Folder`. `Open Outputs` in the `Workspace` panel opens the output folder.
 
+If a transcript already exists for a lesson, Start skips it unless you queue it again from the command line with `--force`. A failed lesson never overwrites a good transcript: the error is saved next to it as `<name>.failed.json`.
+
 Temporary downloads and converted audio stay in the app's own storage, not in your output folder. SWinyDL deletes them after each lesson unless you chose to keep media.
 
 ## Temporary Extension
@@ -93,6 +95,8 @@ Use this only if `SWinyDL Safari` does not appear in Safari `Settings > Extensio
 If Safari will not let you select the `WebExtension` folder, select `SWinyDL-WebExtension.zip` from the same folder.
 
 Do not select `SWinyDLSafariApp.app`, `SWinyDLSafariExtension.appex` or `manifest.json`.
+
+Each job's sign-in cookies are removed from its job file as soon as the job succeeds and 24 hours after it fails or never starts, so `Retry` works for a day. The app does this only while it is open; nothing is cleared while it stays closed. If you quit the app during a transcription, the work carries on, and the app shows its progress when you open it again. `Remove` on a finished job deletes its job file, status and log. Logs older than 30 days are deleted when the app starts.
 
 Safari removes temporary extensions after 24 hours or when it quits. Repeat these steps after each Safari restart.
 
@@ -117,7 +121,7 @@ Replacing the folder is not enough on its own. `./install.sh` refreshes the Pyth
 The app's `Diagnostics` panel has:
 
 - `Copy Repair Command`: copies a Terminal command that runs `./install.sh` from your copied folder. Paste it into Terminal and press `Enter`. The app cannot run the installer itself.
-- `Copy Log Path`: copies the path of the logs folder.
+- `Copy Log Path`: copies the path of the logs folder. Each job has its own `<job-id>.log` there, with everything the backend printed, errors included.
 - `Export Diagnostics`: saves a diagnostics zip to share when you report a problem.
 
 **The app says models are missing.** Run the repair command.

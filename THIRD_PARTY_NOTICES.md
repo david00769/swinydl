@@ -59,6 +59,7 @@ License note:
 ## Distribution Guidance
 
 - Do not assume the repository MIT license applies to downloaded model bundles.
+- Each bundle is pinned to a Hugging Face revision, recorded in `swinydl-revision.txt` beside the model files; the files each bundle needs are listed in `swinydl/model_files.json`. The CI workflow's actions and the Xcode version are pinned too.
 - The release DMG ships an empty `vendor/` folder: the packaging step never copies model directories into it.
 - Do not commit or redistribute staged `vendor/` model directories unless you have verified the upstream license terms and any attribution requirements.
 - When in doubt, treat the public upstream model cards as the authoritative source for current model-license information.

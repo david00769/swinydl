@@ -51,4 +51,6 @@ If something needs repair, click `Copy Repair Command` in the app, paste it into
 3. Replace this folder with the new `SWinyDL` folder from the DMG.
 4. Run `./install.sh` from Terminal in the new folder.
 
+`Check for Updates` keeps the downloaded DMG only if its SHA-256 matches the `SWinyDL-vX.Y.Z.dmg.sha256` file uploaded beside it. This catches a damaged or incomplete download. It does not catch a replaced release, since the checksum comes from the same release. If the checksum cannot be downloaded the app says so; try again. The DMG is unsigned, so macOS may ask you to confirm it.
+
 Source code and build instructions: https://github.com/david00769/swinydl

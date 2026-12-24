@@ -22,6 +22,26 @@ For installing and using the app, see the [README](https://github.com/david00769
 
 Job manifests, logs, temporary files and debug exports live in the app-group container, in the `Jobs`, `Logs`, `Temp` and `DebugExports` folders. Transcripts go only to the output folder chosen in the app.
 
+### Login data in job files
+
+The cookies in a job manifest are cleared by the app, so they are cleared only while the app is open: nothing is cleared while it stays closed. The rules, applied at each refresh (every two seconds) and at start:
+
+- a job that succeeded: at once;
+- a job that failed: 24 hours after it failed, so `Retry` works for a day;
+- a job that never started (no output folder, Python missing, or a status of `queued` or `retry_requested`): 24 hours after it was created or queued;
+- a job whose status file cannot be read: 24 hours after the status file was last written;
+- a job that is running is never touched.
+
+Job and status files are made owner-only at the first sweep, and temporary files an interrupted write left behind (`.<name>.<id>.tmp`) are removed after an hour. Python's temporary cookie file for yt-dlp is created owner-only and deleted after the download. After a clear, `Retry` and `Start` say to queue the lessons again from Safari.
+
+### Backends that outlive the app
+
+The Python backend is a child process that keeps running if the app quits. The app opens each job's log file, takes an exclusive `flock` on it and gives it to the backend as stdout and stderr. The backend (and any helper it starts) inherits the lock, so the lock lasts exactly as long as the backend, also after an app crash. When the app starts, a `launching` or `running` job whose log lock can be taken has no backend and is marked failed; one whose lock is held is left alone, its progress is shown from its status file, and its cookies are cleared by the rules above when it finishes. `Start` and `Retry` do not start a second backend while the lock is held.
+
+### Logs
+
+Both output streams of the backend, tracebacks included, go to `Logs/<job-id>.log` (owner-only; a retry appends). Logs not written for 30 days are deleted at each app start. `Remove` on a finished job deletes its job file, status file and log; a job that cannot be removed keeps its log. The job file is passed to Python by path, never its contents, and no cookie value is written to a log.
+
 ## Transcription Pipeline
 
 1. The lesson's media is downloaded and converted to mono 16 kHz WAV with `ffmpeg`.
@@ -44,6 +64,14 @@ Run commands with `uv run` from the copied `SWinyDL` folder or a source checkout
 | `transcribe PATH` | Transcribes a local media file. A `.srt` or `.vtt` file is converted without speech recognition. |
 | `bootstrap-models` | Downloads the CoreML models. `--target all` (default), `parakeet` or `diarizer`. `--force` downloads again. |
 | `doctor` | Checks the runtime and downloads nothing. `--json` prints JSON. Exits 1 if a check failed. |
+
+### Exit codes
+
+- `0`: every unit of work succeeded (a skipped lesson is not a failure). For `doctor`: no check failed.
+- `1`: at least one lesson or file failed (`process`, `process-manifest`, `download`, `transcribe`), a `doctor` check failed, or no command was given.
+- `2`: an expected error stopped the command (a bad option value, no cookies for the host, a missing output folder); the message is printed as `Error: ...`.
+
+`bootstrap-models` and `inspect` return 0 unless an error stops them.
 
 ### Cookies
 
@@ -74,7 +102,18 @@ Only cookies for the course URL's host and its parent domains are used. If none 
 - `--transcript-source {auto,native,asr}` (`process` only) chooses between existing captions and speech recognition when diarization is off.
 - `--keep-audio` (`process`, `transcribe`) keeps the converted `.wav` file in the output folder.
 - `--force` (`process`, `transcribe`) transcribes again even when the output's `.json` already holds a successful transcript. Without it that lesson or file is skipped. A failed run never replaces a successful `.json`: the failure is written to `<name>.failed.json` beside it.
+- `download` takes `--media` and the course filters only. It does not take `--force`, `--keep-audio` or `--keep-video`, which it never read.
 - `transcribe` names its output after the file's name. If a different file already owns that name, the new output gets a short hash of the file's path added (`undated__lecture__lecture__1a2b3c4d.json`); earlier outputs are never renamed.
+
+### Output files
+
+`process` writes, per lesson, into a folder named after the course inside the output folder:
+
+- `<date>__<lesson-id>__<title>.txt`, `.srt` and `.json`. The `.txt` file is the main transcript; the `.json` records the status, the model revisions used and the timed segments. A lesson without a date uses `undated`.
+- `<name>.failed.json` instead of the `.json` when a run failed and a successful `.json` already exists. A failed run never replaces a successful transcript.
+- `<name>.wav` with `--keep-audio`.
+- With `Download + Transcribe` and `Delete downloaded media after transcription` off (the Mac app), the media is kept beside the transcript as `<name>__audio.<ext>` and `<name>__video.<ext>`. A finished file already there is listed, not fetched again; a missing part is fetched; `--force` fetches both again. Unfinished yt-dlp files are ignored. A media download that fails is a warning on a lesson that still has its transcript.
+- `_runs/<run-id>.json`, a summary of each run.
 
 Examples:
 
@@ -101,6 +140,8 @@ When run from the command line, temporary files go to `temp/` in the current fol
 The backend reads the models from `vendor/` next to the `swinydl` package. Run the command from the SWinyDL folder or checkout. `./install.sh` runs it for you. Existing models are skipped unless you pass `--force`, or unless their recorded revision differs from the pinned one (then they are downloaded again). Files with no recorded revision are kept and reported as unknown; `--force` downloads the pinned revision and records it.
 
 To use models stored elsewhere, set `ECHO360_PARAKEET_COREML_DIR` and `ECHO360_DIARIZER_COREML_DIR`.
+
+The model files each bundle needs are listed once, in `swinydl/model_files.json`. The backend checks them before a run, `bootstrap-models` downloads only them, and the app's readiness panel reads the same list (the file is bundled into the app). A bundle counts as ready only when every listed file exists.
 
 ### Model sources
 
@@ -155,8 +196,8 @@ Run the tests with:
 
 ```bash
 uv run pytest
-(cd safari && npm test)          # web extension tests, no dependencies
-swift test --package-path safari   # Shared logic: status, job cleanup, logs, checksum
+(cd safari && npm test)          # web extension tests, no dependencies (they name their files, so any Node version runs them)
+swift test --package-path safari   # Shared logic: status, job cleanup, logs, model list, checksum
 ```
 
 Dependency ranges are in `pyproject.toml`. The tested resolution is in `uv.lock`.
@@ -165,7 +206,7 @@ Dependency ranges are in `pyproject.toml`. The tested resolution is in `uv.lock`
 
 GitHub Releases are the update source. The app's update check reads the latest release from GitHub.
 
-Pushing a tag that starts with `v` runs `.github/workflows/release-dmg.yaml`. It installs `xcodegen`, runs `scripts/package_release.sh`, and attaches the unsigned `SWinyDL-vX.Y.Z.dmg` and its `SWinyDL-vX.Y.Z.dmg.sha256` to the GitHub release. The app's update check downloads the checksum with the DMG and keeps the DMG only if the SHA-256 matches. The workflow's actions are pinned by commit. The workflow can also be run by hand with a version. Every run also uploads the DMG as a workflow artifact.
+Pushing a tag that starts with `v` runs `.github/workflows/release-dmg.yaml`. It installs `xcodegen`, runs `scripts/package_release.sh`, and attaches the unsigned `SWinyDL-vX.Y.Z.dmg` and its `SWinyDL-vX.Y.Z.dmg.sha256` to the GitHub release. The app's update check downloads the checksum with the DMG and keeps the DMG only if the SHA-256 matches. A checksum that cannot be downloaded stops the update with a "try again" message; a release without one is refused. The checksum comes from the same release as the DMG, so it catches a damaged or incomplete download, not a replaced release: someone who can change the release can change both files. The DMG is unsigned. The workflow's actions are pinned by commit. The workflow can also be run by hand with a version. Every run also uploads the DMG as a workflow artifact.
 
 `scripts/package_release.sh` builds a Release app and the two CoreML runners, then stages a runtime-only folder with `scripts/stage_release_files.sh`, which the packaging test also runs without a build. The DMG contains:
 

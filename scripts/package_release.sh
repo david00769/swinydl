@@ -26,7 +26,7 @@ STAGE_ROOT="$STAGE_PARENT/SWinyDL"
 DMG_PATH="$REPO_ROOT/dist/SWinyDL-$VERSION.dmg"
 RUNNER_PACKAGE="$REPO_ROOT/swift/ParakeetCoreMLRunner"
 
-rm -rf "$STAGE_PARENT" "$DMG_PATH"
+rm -rf "$STAGE_PARENT" "$DMG_PATH" "$DMG_PATH.sha256"
 mkdir -p "$STAGE_ROOT"
 
 cd "$REPO_ROOT"
@@ -129,6 +129,9 @@ hdiutil create \
   -ov \
   -format UDZO \
   "$DMG_PATH"
+
+# The app's updater checks the download against this file (see ReleaseChecksum).
+(cd "$(dirname "$DMG_PATH")" && shasum -a 256 "$(basename "$DMG_PATH")" > "$(basename "$DMG_PATH").sha256")
 
 LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 if [ -x "$LSREGISTER" ]; then

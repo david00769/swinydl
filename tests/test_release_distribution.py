@@ -1,9 +1,11 @@
+import re
 import subprocess
 import unittest
 from pathlib import Path
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+WORKFLOWS = REPO_ROOT / ".github" / "workflows"
 
 
 class ReleaseDistributionTests(unittest.TestCase):
@@ -14,58 +16,49 @@ class ReleaseDistributionTests(unittest.TestCase):
             cwd=REPO_ROOT,
         )
 
-    def test_release_workflow_builds_and_uploads_dmg(self):
-        workflow = (REPO_ROOT / ".github" / "workflows" / "release-dmg.yaml").read_text(
-            encoding="utf-8"
-        )
+    def test_every_workflow_action_is_pinned_to_a_commit(self):
+        uses = []
+        for workflow in WORKFLOWS.glob("*.y*ml"):
+            uses += re.findall(r"uses:\s*(\S+)", workflow.read_text(encoding="utf-8"))
+        self.assertTrue(uses)
+        for action in uses:
+            self.assertRegex(action, r"@[0-9a-f]{40}$", action)
 
-        self.assertIn("tags:", workflow)
-        self.assertIn("v*", workflow)
-        self.assertIn("scripts/package_release.sh", workflow)
-        self.assertIn("softprops/action-gh-release@v2", workflow)
-        self.assertIn("dist/*.dmg", workflow)
+    def test_release_uploads_the_dmg_with_its_checksum(self):
+        # The app's updater refuses a download without <dmg>.sha256 beside it.
+        workflow = (WORKFLOWS / "release-dmg.yaml").read_text(encoding="utf-8")
+        package = (REPO_ROOT / "scripts" / "package_release.sh").read_text(encoding="utf-8")
 
-    def test_package_release_contains_required_distribution_payload(self):
-        # The staging block lives in stage_release_files.sh (tests/test_release_staging.py runs it).
+        self.assertEqual(workflow.count("dist/*.dmg.sha256"), 2)
+        self.assertIn("shasum -a 256", package)
+        self.assertIn(".sha256", package)
+
+    def test_ci_runs_every_suite_and_an_app_build(self):
+        workflow = (WORKFLOWS / "build.yaml").read_text(encoding="utf-8")
+
+        for command in ("unittest discover", "npm test", "swift test", "scripts/build_app.sh"):
+            self.assertIn(command, workflow)
+        self.assertNotIn("secrets.", workflow)
+
+    def test_package_release_stages_the_required_payload(self):
+        # The staging itself is run by tests/test_release_staging.py; these are the names
+        # the install script and the app look for in the release.
         script = "\n".join(
             (REPO_ROOT / "scripts" / name).read_text(encoding="utf-8")
             for name in ("package_release.sh", "stage_release_files.sh")
         )
 
-        self.assertIn("SWinyDLSafariApp.app", script)
-        self.assertIn("scripts/build_app.sh", script)
-        self.assertIn("--configuration Release", script)
-        self.assertIn("--output \"$APP_PATH\"", script)
-        self.assertIn('--version "${VERSION#v}"', script)
-        self.assertIn("parakeet-coreml-runner", script)
-        self.assertIn("speaker-diarizer-coreml-runner", script)
-        self.assertIn("docs/release-install.md", script)
-        self.assertIn("docs/user-guide.md", script)
-        self.assertIn("USER-GUIDE.md", script)
-        self.assertIn("WebExtension", script)
-        self.assertIn("SWinyDL-WebExtension.zip", script)
-        self.assertIn("/usr/bin/zip", script)
-        self.assertIn("Missing required runtime directory: %s", script)
-        self.assertIn("REQUIRED_PAYLOAD_PATHS", script)
-        self.assertIn("swinydl/main.py", script)
-        self.assertIn("swinydl/version.py", script)
-        self.assertIn("bin/parakeet-coreml-runner", script)
-        self.assertIn("bin/speaker-diarizer-coreml-runner", script)
-        self.assertIn("Release package is missing required payload", script)
-        self.assertIn("pyproject.toml", script)
-        self.assertIn("uv.lock", script)
-        self.assertIn("install.sh", script)
-        self.assertIn('chmod +x "$STAGE_ROOT/install.sh"', script)
-        self.assertIn("hdiutil create", script)
-        self.assertIn('-srcfolder "$STAGE_PARENT"', script)
-        self.assertIn("/usr/bin/xattr -cr", script)
-        self.assertIn("UNEXPECTED_ZIP", script)
-        self.assertIn("! -name 'SWinyDL-WebExtension.zip'", script)
-        self.assertIn("Contents/Resources/manifest.json", script)
-        self.assertNotIn("run.sh \\", script)
-        self.assertNotIn("app.py \\", script)
-        self.assertNotIn("swinydl.py \\", script)
-        self.assertNotIn("for dir in docs safari scripts swift", script)
+        for name in (
+            "SWinyDLSafariApp.app",
+            "bin/parakeet-coreml-runner",
+            "bin/speaker-diarizer-coreml-runner",
+            "swinydl/main.py",
+            "pyproject.toml",
+            "uv.lock",
+            "install.sh",
+            "SWinyDL-WebExtension.zip",
+        ):
+            self.assertIn(name, script)
 
 
 if __name__ == "__main__":

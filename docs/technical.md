@@ -155,6 +155,8 @@ Run the tests with:
 
 ```bash
 uv run pytest
+(cd safari && npm test)          # web extension tests, no dependencies
+swift test --package-path safari   # Shared logic: status, job cleanup, logs, checksum
 ```
 
 Dependency ranges are in `pyproject.toml`. The tested resolution is in `uv.lock`.
@@ -163,7 +165,7 @@ Dependency ranges are in `pyproject.toml`. The tested resolution is in `uv.lock`
 
 GitHub Releases are the update source. The app's update check reads the latest release from GitHub.
 
-Pushing a tag that starts with `v` runs `.github/workflows/release-dmg.yaml`. It installs `xcodegen`, runs `scripts/package_release.sh`, and attaches the unsigned `SWinyDL-vX.Y.Z.dmg` to the GitHub release. The workflow can also be run by hand with a version. Every run also uploads the DMG as a workflow artifact.
+Pushing a tag that starts with `v` runs `.github/workflows/release-dmg.yaml`. It installs `xcodegen`, runs `scripts/package_release.sh`, and attaches the unsigned `SWinyDL-vX.Y.Z.dmg` and its `SWinyDL-vX.Y.Z.dmg.sha256` to the GitHub release. The app's update check downloads the checksum with the DMG and keeps the DMG only if the SHA-256 matches. The workflow's actions are pinned by commit. The workflow can also be run by hand with a version. Every run also uploads the DMG as a workflow artifact.
 
 `scripts/package_release.sh` builds a Release app and the two CoreML runners, then stages a runtime-only folder with `scripts/stage_release_files.sh`, which the packaging test also runs without a build. The DMG contains:
 

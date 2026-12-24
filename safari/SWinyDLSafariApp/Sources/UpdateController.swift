@@ -10,13 +10,11 @@ final class UpdateController: ObservableObject {
 
     let currentVersion: String
 
-    private let repoRootURL: URL?
     private let releasesURL = URL(string: "https://github.com/david00769/swinydl/releases")!
     private var didCheckOnLaunch = false
 
     init(bundle: Bundle = .main) {
-        repoRootURL = Self.resolveRepoRoot(bundle: bundle)
-        currentVersion = Self.resolveCurrentVersion(bundle: bundle, repoRootURL: repoRootURL)
+        currentVersion = Self.resolveCurrentVersion(bundle: bundle)
     }
 
     func checkOnLaunch() {
@@ -68,7 +66,7 @@ final class UpdateController: ObservableObject {
         defer { isDownloading = false }
 
         do {
-            let destination = try await GitHubReleaseService.download(asset: asset)
+            let destination = try await GitHubReleaseService.download(asset: asset, in: release)
             NSWorkspace.shared.open(destination)
             infoMessage = "Downloaded \(asset.name) to Downloads and opened it. Quit SWinyDL, then replace the older app or folder with the newer DMG contents."
             availableRelease = nil
@@ -81,17 +79,6 @@ final class UpdateController: ObservableObject {
         if let htmlURL = availableRelease?.htmlURL {
             NSWorkspace.shared.open(htmlURL)
             return
-        }
-        NSWorkspace.shared.open(releasesURL)
-    }
-
-    func openUpdateInstructions() {
-        if let repoRootURL {
-            let readmeURL = repoRootURL.appendingPathComponent("README.md")
-            if FileManager.default.fileExists(atPath: readmeURL.path) {
-                NSWorkspace.shared.open(readmeURL)
-                return
-            }
         }
         NSWorkspace.shared.open(releasesURL)
     }
@@ -109,43 +96,12 @@ final class UpdateController: ObservableObject {
         return latest > current
     }
 
-    private static func resolveRepoRoot(bundle: Bundle) -> URL? {
-        guard let path = bundle.object(forInfoDictionaryKey: "SWINYDLRepoRoot") as? String,
-              !path.isEmpty
-        else {
-            return nil
-        }
-        return URL(fileURLWithPath: path, isDirectory: true)
-    }
-
-    private static func resolveCurrentVersion(bundle: Bundle, repoRootURL: URL?) -> String {
-        if let repoRootURL,
-           let version = versionFromRepoRoot(repoRootURL) {
-            return version
-        }
+    private static func resolveCurrentVersion(bundle: Bundle) -> String {
         if let bundleVersion = bundle.infoDictionary?["CFBundleShortVersionString"] as? String,
            !bundleVersion.isEmpty {
             return bundleVersion
         }
         return "unknown"
-    }
-
-    private static func versionFromRepoRoot(_ repoRootURL: URL) -> String? {
-        let versionFileURL = repoRootURL.appendingPathComponent("swinydl/version.py")
-        guard let contents = try? String(contentsOf: versionFileURL, encoding: .utf8) else {
-            return nil
-        }
-        for line in contents.split(separator: "\n") {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            guard trimmed.hasPrefix("__version__") else { continue }
-            guard let start = trimmed.firstIndex(of: "\""),
-                  let end = trimmed[start...].dropFirst().firstIndex(of: "\"")
-            else {
-                continue
-            }
-            return String(trimmed[trimmed.index(after: start)..<end])
-        }
-        return nil
     }
 }
 
@@ -168,6 +124,11 @@ struct GitHubRelease: Decodable, Identifiable {
             return "No release notes were provided for this GitHub release."
         }
         return notes
+    }
+
+    func checksumAsset(for asset: GitHubReleaseAsset) -> GitHubReleaseAsset? {
+        let name = ReleaseChecksum.checksumName(for: asset.name)
+        return assets.first { $0.name == name }
     }
 
     var dmgAsset: GitHubReleaseAsset? {
@@ -232,18 +193,29 @@ private enum GitHubReleaseService {
         }
     }
 
-    static func download(asset: GitHubReleaseAsset) async throws -> URL {
+    /// Downloads the DMG and the checksum file beside it. The DMG reaches Downloads, and is opened,
+    /// only when its SHA-256 matches; a missing or wrong checksum deletes the download and throws.
+    static func download(asset: GitHubReleaseAsset, in release: GitHubRelease) async throws -> URL {
         let downloadsURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Downloads", isDirectory: true)
         try FileManager.default.createDirectory(at: downloadsURL, withIntermediateDirectories: true, attributes: nil)
 
-        let destination = downloadsURL.appendingPathComponent(asset.name)
         let (temporaryURL, response) = try await URLSession.shared.download(from: asset.browserDownloadURL)
+        defer { try? FileManager.default.removeItem(at: temporaryURL) }
         if let httpResponse = response as? HTTPURLResponse,
            !(200..<300).contains(httpResponse.statusCode) {
             throw GitHubReleaseError.downloadFailed(httpResponse.statusCode)
         }
 
+        var checksumText: String?
+        if let checksumAsset = release.checksumAsset(for: asset),
+           let (data, checksumResponse) = try? await URLSession.shared.data(from: checksumAsset.browserDownloadURL),
+           (checksumResponse as? HTTPURLResponse).map({ (200..<300).contains($0.statusCode) }) ?? true {
+            checksumText = String(data: data, encoding: .utf8)
+        }
+        try ReleaseChecksum.verify(fileURL: temporaryURL, fileName: asset.name, checksumText: checksumText)
+
+        let destination = downloadsURL.appendingPathComponent(asset.name)
         if FileManager.default.fileExists(atPath: destination.path) {
             try FileManager.default.removeItem(at: destination)
         }

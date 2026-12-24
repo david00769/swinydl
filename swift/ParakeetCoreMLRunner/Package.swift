@@ -17,7 +17,7 @@ let package = Package(
         ),
     ],
     dependencies: [
-        .package(url: "https://github.com/FluidInference/FluidAudio.git", branch: "main"),
+        .package(url: "https://github.com/FluidInference/FluidAudio.git", revision: "f68e734c1528fc65d95b54b10e0cb08bffe37c7c"),
     ],
     targets: [
         .executableTarget(

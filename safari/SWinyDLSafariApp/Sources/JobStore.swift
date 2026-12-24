@@ -57,6 +57,7 @@ final class JobStore: ObservableObject {
         if !launchSweepDone {
             launchSweepDone = true
             _ = JobCleanup.failInterruptedJobs(directory: SWinyDLBridge.manifestsDirectory(), now: Date())
+            _ = JobLogs.removeExpired(in: SWinyDLBridge.logsDirectory(), now: Date())
         }
         refresh()
         guard timer == nil else { return }
@@ -129,6 +130,8 @@ final class JobStore: ObservableObject {
         for url in JobCleanup.removableFiles(manifestURL: job.manifestURL) {
             try? FileManager.default.removeItem(at: url)
         }
+        try? FileManager.default.removeItem(
+            at: JobLogs.logURL(directory: SWinyDLBridge.logsDirectory(), manifestURL: job.manifestURL))
         cookieFreeManifests.remove(job.manifestURL.lastPathComponent)
         cleanupLaunchState(for: job.id)
         refresh()
@@ -1110,7 +1113,7 @@ private struct BackendLauncher {
         let pythonBinary = envPython ?? SWinyDLRuntime.pythonPath(bundle: .main)
 
         process.executableURL = URL(fileURLWithPath: pythonBinary)
-        process.arguments = ["-m", "swinydl.main", "process-manifest", manifestURL.path]
+        process.arguments = BackendInvocation.arguments(manifestURL: manifestURL)
         process.terminationHandler = terminationHandler
         if let repoRoot = SWinyDLRuntime.installRoot(bundle: .main) {
             process.currentDirectoryURL = repoRoot
@@ -1119,6 +1122,12 @@ private struct BackendLauncher {
                 uniquingKeysWith: { _, new in new }
             )
         }
+        // Both output streams go to the job's log. If the log cannot be opened the job still runs.
+        let logHandle = try? JobLogs.attach(
+            to: process,
+            logURL: JobLogs.logURL(directory: SWinyDLBridge.logsDirectory(), manifestURL: manifestURL)
+        )
+        defer { try? logHandle?.close() }
         do {
             try process.run()
             return .success(process)

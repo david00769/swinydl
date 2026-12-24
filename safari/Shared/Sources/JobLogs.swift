@@ -1,0 +1,52 @@
+import Foundation
+
+/// One log file per job in the Logs folder: everything the backend writes to its two output
+/// streams, tracebacks included.
+enum JobLogs {
+    static let maxAge: TimeInterval = 30 * 24 * 60 * 60
+
+    static func logURL(directory: URL, manifestURL: URL) -> URL {
+        directory.appendingPathComponent(manifestURL.deletingPathExtension().lastPathComponent + ".log")
+    }
+
+    /// Points both output streams of `process` at the job's log file, which is created owner-only
+    /// and appended to, so a retry keeps the earlier run's output. Returns the handle: close it
+    /// once the process has started, because the child holds its own copy.
+    static func attach(to process: Process, logURL: URL, now: Date = Date()) throws -> FileHandle {
+        let fileManager = FileManager.default
+        if !fileManager.fileExists(atPath: logURL.path) {
+            guard fileManager.createFile(
+                atPath: logURL.path, contents: nil, attributes: [.posixPermissions: JobFiles.ownerOnly]
+            ) else {
+                throw CocoaError(.fileWriteUnknown)
+            }
+        }
+        let handle = try FileHandle(forWritingTo: logURL)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data("--- \(ISO8601DateFormatter().string(from: now)) backend started\n".utf8))
+        process.standardOutput = handle
+        process.standardError = handle
+        return handle
+    }
+
+    /// Deletes log files last written more than `maxAge` ago. Returns the names removed.
+    static func removeExpired(in directory: URL, now: Date, maxAge: TimeInterval = maxAge) -> [String] {
+        let fileManager = FileManager.default
+        guard let names = try? fileManager.contentsOfDirectory(atPath: directory.path) else { return [] }
+        var removed: [String] = []
+        for name in names.sorted() where name.hasSuffix(".log") {
+            let url = directory.appendingPathComponent(name)
+            guard let modified = (try? fileManager.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date,
+                  now.timeIntervalSince(modified) > maxAge else { continue }
+            if (try? fileManager.removeItem(at: url)) != nil { removed.append(name) }
+        }
+        return removed
+    }
+}
+
+enum BackendInvocation {
+    /// Arguments for the Python interpreter. The job file is passed by path, never its contents.
+    static func arguments(manifestURL: URL) -> [String] {
+        ["-m", "swinydl.main", "process-manifest", manifestURL.path]
+    }
+}

@@ -72,7 +72,8 @@ Only cookies for the course URL's host and its parent domains are used. If none 
 - `--diarization {auto,on,off}` controls speaker separation. The default is `on`.
 - `--transcript-source {auto,native,asr}` (`process` only) chooses between existing captions and speech recognition when diarization is off.
 - `--keep-audio` (`process`, `transcribe`) keeps the converted `.wav` file in the output folder.
-- `--force` (`process`) transcribes a lesson again even when its `.json` already exists.
+- `--force` (`process`, `transcribe`) transcribes again even when the output's `.json` already holds a successful transcript. Without it that lesson or file is skipped. A failed run never replaces a successful `.json`: the failure is written to `<name>.failed.json` beside it.
+- `transcribe` names its output after the file's name. If a different file already owns that name, the new output gets a short hash of the file's path added (`undated__lecture__lecture__1a2b3c4d.json`); earlier outputs are never renamed.
 
 Examples:
 

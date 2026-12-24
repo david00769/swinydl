@@ -77,9 +77,6 @@ def build_parser() -> argparse.ArgumentParser:
     _add_course_and_filters(download_parser)
     _add_output(download_parser)
     download_parser.add_argument("--media", choices=("audio", "video", "both"), default="audio")
-    download_parser.add_argument("--keep-audio", action="store_true")
-    download_parser.add_argument("--keep-video", action="store_true")
-    download_parser.add_argument("--force", action="store_true")
 
     transcribe_parser = subparsers.add_parser("transcribe", help="Transcribe a local media file.")
     transcribe_parser.add_argument("path")
@@ -193,9 +190,6 @@ def main(argv: list[str] | None = None) -> int:
                 latest=args.latest,
                 limit=args.limit,
                 media=args.media,
-                keep_audio=args.keep_audio,
-                keep_video=args.keep_video,
-                force=args.force,
             )
             summary = download_course(args.course_url, options)
             print(json_dumps(export_dataclass(summary)))

@@ -3,6 +3,7 @@ from __future__ import annotations
 """Top-level orchestration for inspect, download, process, and transcribe flows."""
 
 from datetime import datetime
+import hashlib
 from pathlib import Path
 import json
 import os
@@ -332,25 +333,10 @@ def _process_lesson(
     srt_path = output_root / f"{key}.srt"
     json_path = output_root / f"{key}.json"
 
-    if json_path.exists() and not options.force:
-        try:
-            payload = json.loads(json_path.read_text(encoding="utf-8"))
-            if payload.get("status") == "success":
-                return TranscriptResult(
-                    status="skipped",
-                    lesson=lesson,
-                    transcript_source=payload.get("transcript_source", "auto"),
-                    asr_backend=payload.get("asr_backend"),
-                    language=payload.get("language"),
-                    diarized=bool(payload.get("diarized", False)),
-                    model_name=payload.get("model_name"),
-                    duration=payload.get("duration"),
-                    segments=[],
-                    words=[],
-                    artifacts=TranscriptArtifacts(txt_path=txt_path, srt_path=srt_path, json_path=json_path),
-                )
-        except Exception:
-            pass
+    if not options.force:
+        skipped = _skipped_if_already_done(lesson, txt_path, srt_path, json_path)
+        if skipped is not None:
+            return skipped
 
     transcript_source = _resolve_transcript_source(options, lesson)
 
@@ -514,11 +500,16 @@ def _process_local_media(
 ) -> TranscriptResult:
     """Process one local file into transcript artifacts and structured JSON."""
     output_root = ensure_dir(options.output_root / slugify(course.course_title))
-    key = lesson_key(None, lesson.lesson_id, lesson.index, lesson.title)
+    key = _local_file_key(output_root, lesson, source)
     txt_path = output_root / f"{key}.txt"
     srt_path = output_root / f"{key}.srt"
     json_path = output_root / f"{key}.json"
     transcript_source = "native" if source.suffix.lower() in {".vtt", ".srt"} else "asr"
+
+    if not options.force:
+        skipped = _skipped_if_already_done(lesson, txt_path, srt_path, json_path)
+        if skipped is not None:
+            return skipped
 
     temp_dir: Path | None = None
     try:
@@ -590,6 +581,48 @@ def _process_local_media(
             shutil.rmtree(temp_dir, ignore_errors=True)
 
 
+def _read_json(path: Path) -> dict | None:
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return payload if isinstance(payload, dict) else None
+
+
+def _skipped_if_already_done(lesson, txt_path: Path, srt_path: Path, json_path: Path) -> TranscriptResult | None:
+    """A `skipped` result when this output already holds a successful transcript, else None."""
+    payload = _read_json(json_path)
+    if payload is None or payload.get("status") != "success":
+        return None
+    return TranscriptResult(
+        status="skipped",
+        lesson=lesson,
+        transcript_source=payload.get("transcript_source", "auto"),
+        asr_backend=payload.get("asr_backend"),
+        language=payload.get("language"),
+        diarized=bool(payload.get("diarized", False)),
+        model_name=payload.get("model_name"),
+        duration=payload.get("duration"),
+        segments=[],
+        words=[],
+        artifacts=TranscriptArtifacts(txt_path=txt_path, srt_path=srt_path, json_path=json_path),
+    )
+
+
+def _local_file_key(output_root: Path, lesson, source: Path) -> str:
+    """Output name for a local file: its stem, plus a short hash of its path if another file already owns that name.
+
+    The transcript JSON records the source path as `lesson.lesson_url`, so an existing name that
+    belongs to the same file keeps being used and existing outputs are never renamed.
+    """
+    key = lesson_key(None, lesson.lesson_id, lesson.index, lesson.title)
+    recorded = _read_json(output_root / f"{key}.json")
+    owner = (recorded or {}).get("lesson", {}).get("lesson_url") if recorded else None
+    if owner is not None and owner != str(source):
+        return f"{key}__{hashlib.sha1(str(source).encode('utf-8')).hexdigest()[:8]}"
+    return key
+
+
 def _resolve_transcript_source(options: ProcessOptions, lesson) -> str:
     """Choose between native captions and ASR for one lesson."""
     diarization_ready, _ = diarization_runtime_status(require_token=False)
@@ -642,7 +675,13 @@ def _cli_session(url: str, options: SelectionOptions) -> CookieSession:
 
 
 def _write_failure_artifacts(result: TranscriptResult) -> None:
-    """Record a failed lesson without letting a second error (full disk, bad path) end the run."""
+    """Record a failed lesson without letting a second error (full disk, bad path) end the run.
+
+    A failure never replaces a successful transcript: it goes to `<key>.failed.json` beside it.
+    """
+    previous = _read_json(result.artifacts.json_path)
+    if previous is not None and previous.get("status") == "success":
+        result.artifacts.json_path = result.artifacts.json_path.with_suffix(".failed.json")
     try:
         _write_transcript_artifacts(result)
     except OSError:
@@ -661,6 +700,9 @@ def _write_transcript_artifacts(result: TranscriptResult) -> None:
         )
     payload = export_dataclass(result)
     result.artifacts.json_path.write_text(json_dumps(payload), encoding="utf-8")
+    if result.status == "success":
+        # A failure record from an earlier run no longer describes this output.
+        result.artifacts.json_path.with_suffix(".failed.json").unlink(missing_ok=True)
 
 
 def _write_run_manifest(

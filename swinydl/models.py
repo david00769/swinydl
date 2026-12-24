@@ -104,9 +104,6 @@ class DownloadOptions(SelectionOptions):
 
     output_root: Path = Path("swinydl-output")
     media: str = "audio"
-    keep_audio: bool = False
-    keep_video: bool = False
-    force: bool = False
 
 
 @dataclass

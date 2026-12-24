@@ -13,6 +13,8 @@ targets:
     sources:
       - path: Shared/Sources
       - path: SWinyDLSafariApp/Sources
+      - path: ../swinydl/model_files.json
+        buildPhase: resources
     settings:
       base:
         INFOPLIST_FILE: SWinyDLSafariApp/Info.plist
@@ -20,8 +22,6 @@ targets:
         CODE_SIGN_ENTITLEMENTS: SWinyDLSafariApp/SWinyDLSafariApp.entitlements
         SWIFT_VERSION: "5.0"
         INFOPLIST_KEY_CFBundleDisplayName: "SWinyDL Safari"
-        INFOPLIST_KEY_SWINYDLRepoRoot: "$(PROJECT_DIR)/.."
-        INFOPLIST_KEY_SWINYDLDefaultPython: "$(PROJECT_DIR)/../.venv/bin/python"
         ENABLE_APP_SANDBOX: YES
         ENABLE_OUTGOING_NETWORK_CONNECTIONS: YES
         ENABLE_USER_SELECTED_FILES: readwrite

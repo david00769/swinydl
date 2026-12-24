@@ -20,8 +20,10 @@ from .system import configure_runtime_ssl, find_swift_binary
 
 VIDEO_EXTENSIONS = {".mp4", ".mov", ".m4v", ".mkv", ".avi", ".webm"}
 DEFAULT_PARAKEET_COREML_VERSION = "v3"
-DEFAULT_PARAKEET_COREML_DIRNAME = "parakeet-tdt-0.6b-v3-coreml"
-DEFAULT_DIARIZER_COREML_DIRNAME = "speaker-diarization-coreml"
+# The one list of model folders and files. The downloader and the Mac app read the same file.
+MODEL_FILES = json.loads(Path(__file__).with_name("model_files.json").read_text(encoding="utf-8"))
+DEFAULT_PARAKEET_COREML_DIRNAME = MODEL_FILES["parakeet"]["dirname"]
+DEFAULT_DIARIZER_COREML_DIRNAME = MODEL_FILES["diarizer"]["dirname"]
 # Written by `bootstrap-models` beside the model files: the Hugging Face commit they came from.
 REVISION_FILENAME = "swinydl-revision.txt"
 PARAKEET_RUNNER_PRODUCT = "parakeet-coreml-runner"
@@ -413,14 +415,7 @@ def _parakeet_coreml_model_dir() -> Path:
 
 def _parakeet_coreml_models_exist(directory: Path) -> bool:
     """Return whether a directory contains the staged Parakeet CoreML bundle."""
-    required = (
-        "Preprocessor.mlmodelc",
-        "Encoder.mlmodelc",
-        "Decoder.mlmodelc",
-        "JointDecision.mlmodelc",
-        "parakeet_vocab.json",
-    )
-    return directory.exists() and all((directory / name).exists() for name in required)
+    return directory.exists() and all((directory / name).exists() for name in MODEL_FILES["parakeet"]["files"])
 
 
 def diarizer_backend_status() -> dict[str, object]:
@@ -481,14 +476,7 @@ def _diarizer_coreml_model_dir() -> Path:
 
 def _diarizer_coreml_models_exist(directory: Path) -> bool:
     """Return whether a directory contains the staged offline diarizer bundle."""
-    required = (
-        "Segmentation.mlmodelc",
-        "FBank.mlmodelc",
-        "Embedding.mlmodelc",
-        "PldaRho.mlmodelc",
-        "plda-parameters.json",
-    )
-    return directory.exists() and all((directory / name).exists() for name in required)
+    return directory.exists() and all((directory / name).exists() for name in MODEL_FILES["diarizer"]["files"])
 
 
 def _words_from_token_timings(raw_timings: list[dict[str, Any]]) -> list[TranscriptWord]:

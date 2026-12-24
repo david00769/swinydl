@@ -1,0 +1,60 @@
+{
+  "active_lesson_id": null,
+  "active_lesson_title": null,
+  "command": "process-manifest",
+  "completed_lessons": 1,
+  "course_title": "Cloud Course",
+  "delete_downloaded_media": true,
+  "detail": "All selected lessons completed.",
+  "diarization_mode": "off",
+  "elapsed_seconds": 0.0,
+  "error": null,
+  "events": [
+    {
+      "level": "info",
+      "message": "Queued 1 lessons from Cloud Course.",
+      "timestamp": "2026-01-01T00:00:00.000000Z"
+    },
+    {
+      "level": "info",
+      "message": "Lesson One: Loading native captions from Echo360.",
+      "timestamp": "2026-01-01T00:00:00.000000Z"
+    },
+    {
+      "level": "info",
+      "message": "Lesson One: Writing transcript artifacts to disk.",
+      "timestamp": "2026-01-01T00:00:00.000000Z"
+    },
+    {
+      "level": "success",
+      "message": "Lesson One: transcription complete.",
+      "timestamp": "2026-01-01T00:00:00.000000Z"
+    }
+  ],
+  "job_id": "invented-job",
+  "lessons": [
+    {
+      "detail": "TXT transcript ready. Timed captions and structured JSON are also available.",
+      "error": null,
+      "lesson_id": "lesson-1",
+      "retained_media_files": [],
+      "stage": "done",
+      "status": "success",
+      "title": "Lesson One",
+      "transcript_files": [
+        "/TMP/cloud-course/2026-04-01__lesson-1__lesson-one.txt",
+        "/TMP/cloud-course/2026-04-01__lesson-1__lesson-one.srt",
+        "/TMP/cloud-course/2026-04-01__lesson-1__lesson-one.json"
+      ],
+      "transcript_folder": "/TMP/cloud-course"
+    }
+  ],
+  "output_root": "/TMP",
+  "overall_status": "success",
+  "requested_action": "transcribe",
+  "source_page_url": "https://swinburne.instructure.com/courses/72339/external_tools/405",
+  "started_at": "2026-01-01T00:00:00.000000Z",
+  "summary_path": "/TMP/cloud-course/_runs/RUN.json",
+  "total_lessons": 1,
+  "updated_at": "2026-01-01T00:00:00.000000Z"
+}

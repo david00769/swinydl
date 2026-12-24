@@ -1,0 +1,6 @@
+{
+  "name": "swinydl-web-extension-tests",
+  "private": true,
+  "description": "Tests for the Safari web extension scripts. No dependencies.",
+  "scripts": { "test": "node --test WebExtensionTests/" }
+}

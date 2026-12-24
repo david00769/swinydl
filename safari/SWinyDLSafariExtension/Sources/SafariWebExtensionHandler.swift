@@ -46,8 +46,6 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
         switch operation {
         case "job_status":
             return loadJobStatuses()
-        case "open_output":
-            return try openOutput(payload: payload)
         case "save_debug_log":
             return try saveDebugLog(payload: payload)
         default:
@@ -150,31 +148,12 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
         let message = appLaunch.succeeded
             ? "Safari extension opened SWinyDL."
             : "Safari extension could not open SWinyDL: \(appLaunch.error ?? "unknown error")."
-        let updated = JobStatusPayload(
-            jobID: status.jobID,
-            command: status.command,
-            overallStatus: status.overallStatus,
-            courseTitle: status.courseTitle,
-            sourcePageURL: status.sourcePageURL,
-            outputRoot: status.outputRoot,
-            totalLessons: status.totalLessons,
-            completedLessons: status.completedLessons,
-            startedAt: status.startedAt,
-            updatedAt: timestamp,
-            elapsedSeconds: status.elapsedSeconds,
-            activeLessonID: status.activeLessonID,
-            activeLessonTitle: status.activeLessonTitle,
-            detail: status.detail,
-            requestedAction: status.requestedAction,
-            diarizationMode: status.diarizationMode,
-            deleteDownloadedMedia: status.deleteDownloadedMedia,
-            lessons: status.lessons,
-            events: status.events + [
+        let updated = status.with {
+            $0.updatedAt = timestamp
+            $0.events = status.events + [
                 JobStatusEventPayload(timestamp: timestamp, level: appLaunch.succeeded ? "info" : "error", message: message)
-            ],
-            summaryPath: status.summaryPath,
-            error: status.error
-        )
+            ]
+        }
         guard let updatedData = try? JSONEncoder.bridgeEncoder().encode(updated) else { return }
         try? updatedData.write(to: statusURL, options: .atomic)
     }
@@ -193,13 +172,6 @@ final class SafariWebExtensionHandler: NSObject, NSExtensionRequestHandling {
             return raw
         }
         return ["ok": true, "jobs": statuses]
-    }
-
-    private func openOutput(payload: [String: Any]) throws -> [String: Any] {
-        return [
-            "ok": false,
-            "error": "Open transcript folders from the SWinyDL app. Safari extension sandboxing does not allow this popup to open local folders directly."
-        ]
     }
 
     private func saveDebugLog(payload: [String: Any]) throws -> [String: Any] {

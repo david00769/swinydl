@@ -1,0 +1,23 @@
+{
+  "parakeet": {
+    "dirname": "parakeet-tdt-0.6b-v3-coreml",
+    "files": [
+      "Preprocessor.mlmodelc",
+      "Encoder.mlmodelc",
+      "Decoder.mlmodelc",
+      "JointDecision.mlmodelc",
+      "parakeet_vocab.json"
+    ]
+  },
+  "diarizer": {
+    "dirname": "speaker-diarization-coreml",
+    "files": [
+      "Segmentation.mlmodelc",
+      "FBank.mlmodelc",
+      "Embedding.mlmodelc",
+      "PldaRho.mlmodelc",
+      "plda-parameters.json",
+      "xvector-transform.json"
+    ]
+  }
+}

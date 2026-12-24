@@ -97,18 +97,6 @@ enum SWinyDLBridge {
         return url
     }
 
-    static func defaultOutputRoot(bundle: Bundle) -> URL {
-        if let root = installRoot(bundle: bundle) {
-            return root.appendingPathComponent("swinydl-output", isDirectory: true)
-        }
-        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("swinydl-output", isDirectory: true)
-    }
-
-    static func installRoot(bundle: Bundle) -> URL? {
-        let candidates = installRootCandidates(bundle: bundle)
-        return candidates.first { isInstallRoot($0) }
-    }
-
     static func containerURL() -> URL {
         guard let url = FileManager.default.containerURL(
             forSecurityApplicationGroupIdentifier: appGroupIdentifier
@@ -144,41 +132,6 @@ enum SWinyDLBridge {
 
     static func statusURL(for manifestURL: URL) -> URL {
         manifestURL.deletingPathExtension().appendingPathExtension("status.json")
-    }
-
-    private static func installRootCandidates(bundle: Bundle) -> [URL] {
-        var candidates: [URL] = []
-
-        func appendCandidate(_ url: URL) {
-            let standardized = url.standardizedFileURL
-            if !candidates.contains(standardized) {
-                candidates.append(standardized)
-            }
-        }
-
-        var current = bundle.bundleURL
-        for _ in 0..<6 {
-            current = current.deletingLastPathComponent()
-            appendCandidate(current)
-        }
-
-        if let configured = bundle.object(forInfoDictionaryKey: "SWINYDLRepoRoot") as? String,
-           !configured.isEmpty {
-            appendCandidate(URL(fileURLWithPath: configured, isDirectory: true))
-        }
-        return candidates
-    }
-
-    private static func isInstallRoot(_ url: URL) -> Bool {
-        guard !isSandboxContainerPath(url) else {
-            return false
-        }
-        let fileManager = FileManager.default
-        let pyproject = url.appendingPathComponent("pyproject.toml").path
-        let installer = url.appendingPathComponent("install.sh").path
-        let appBundle = url.appendingPathComponent("SWinyDLSafariApp.app", isDirectory: true).path
-        return fileManager.fileExists(atPath: pyproject)
-            && (fileManager.fileExists(atPath: installer) || fileManager.fileExists(atPath: appBundle))
     }
 
     static func isSandboxContainerPath(_ url: URL) -> Bool {
@@ -287,29 +240,36 @@ struct JobStatusEventPayload: Codable, Identifiable {
 }
 
 struct JobStatusPayload: Codable, Identifiable {
-    let jobID: String
-    let command: String
-    let overallStatus: String
-    let courseTitle: String
-    let sourcePageURL: String
-    let outputRoot: String
-    let totalLessons: Int
-    let completedLessons: Int
-    let startedAt: String?
-    let updatedAt: String?
-    let elapsedSeconds: Double?
-    let activeLessonID: String?
-    let activeLessonTitle: String?
-    let detail: String?
-    let requestedAction: String?
-    let diarizationMode: String?
-    let deleteDownloadedMedia: Bool?
-    let lessons: [JobLessonStatus]
-    let events: [JobStatusEventPayload]
-    let summaryPath: String?
-    let error: String?
+    var jobID: String
+    var command: String
+    var overallStatus: String
+    var courseTitle: String
+    var sourcePageURL: String
+    var outputRoot: String
+    var totalLessons: Int
+    var completedLessons: Int
+    var startedAt: String?
+    var updatedAt: String?
+    var elapsedSeconds: Double?
+    var activeLessonID: String?
+    var activeLessonTitle: String?
+    var detail: String?
+    var requestedAction: String?
+    var diarizationMode: String?
+    var deleteDownloadedMedia: Bool?
+    var lessons: [JobLessonStatus]
+    var events: [JobStatusEventPayload]
+    var summaryPath: String?
+    var error: String?
 
     var id: String { jobID }
+
+    /// A copy with the given changes. Every other field, including ones added later, is kept.
+    func with(_ change: (inout JobStatusPayload) -> Void) -> JobStatusPayload {
+        var copy = self
+        change(&copy)
+        return copy
+    }
 
     private enum CodingKeys: String, CodingKey {
         // convertFromSnakeCase yields "jobId", "sourcePageUrl", "activeLessonId"; name them so.

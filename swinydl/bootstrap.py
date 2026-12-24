@@ -12,6 +12,7 @@ import shutil
 from .echo_exceptions import DependencyMissingError
 from .system import configure_runtime_ssl
 from .transcription import (
+    MODEL_FILES,
     REVISION_FILENAME,
     recorded_revision,
     DEFAULT_DIARIZER_COREML_DIRNAME,
@@ -36,17 +37,16 @@ class BootstrapTarget:
     revision: str
 
 
+def _allow_patterns(files: list[str]) -> tuple[str, ...]:
+    """Model folders are fetched whole; single files by name."""
+    return tuple(f"{name}/**" if name.endswith(".mlmodelc") else name for name in files)
+
+
 PARAKEET_TARGET = BootstrapTarget(
     name="parakeet",
     repo_id="FluidInference/parakeet-tdt-0.6b-v3-coreml",
     local_dirname=DEFAULT_PARAKEET_COREML_DIRNAME,
-    allow_patterns=(
-        "Preprocessor.mlmodelc/**",
-        "Encoder.mlmodelc/**",
-        "Decoder.mlmodelc/**",
-        "JointDecision.mlmodelc/**",
-        "parakeet_vocab.json",
-    ),
+    allow_patterns=_allow_patterns(MODEL_FILES["parakeet"]["files"]),
     revision="7dd20fe6b1797d35f5e3307e8b1732d9a178edfe",
 )
 
@@ -54,14 +54,7 @@ DIARIZER_TARGET = BootstrapTarget(
     name="diarizer",
     repo_id="FluidInference/speaker-diarization-coreml",
     local_dirname=DEFAULT_DIARIZER_COREML_DIRNAME,
-    allow_patterns=(
-        "Segmentation.mlmodelc/**",
-        "FBank.mlmodelc/**",
-        "Embedding.mlmodelc/**",
-        "PldaRho.mlmodelc/**",
-        "plda-parameters.json",
-        "xvector-transform.json",
-    ),
+    allow_patterns=_allow_patterns(MODEL_FILES["diarizer"]["files"]),
     revision="df2625ac79a7ac6b65ad868fee6d80f320da4232",
 )
 

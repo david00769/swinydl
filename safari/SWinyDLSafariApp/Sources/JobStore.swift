@@ -138,31 +138,23 @@ final class JobStore: ObservableObject {
     }
 
     func retry(job: JobEnvelope) {
-        guard var status = job.status else { return }
+        guard let status = job.status else { return }
         if let blocker = JobCleanup.retryBlocker(manifestURL: job.manifestURL) {
             jobNotice = blocker
             return
         }
         jobNotice = nil
-        status = JobStatusPayload(
-            jobID: status.jobID,
-            command: status.command,
-            overallStatus: SWinyDLBridge.retryStatus,
-            courseTitle: status.courseTitle,
-            sourcePageURL: status.sourcePageURL,
-            outputRoot: status.outputRoot,
-            totalLessons: status.totalLessons,
-            completedLessons: 0,
-            startedAt: nil,
-            updatedAt: ISO8601DateFormatter().string(from: Date()),
-            elapsedSeconds: 0,
-            activeLessonID: nil,
-            activeLessonTitle: nil,
-            detail: "Retry requested from the native app.",
-            requestedAction: status.requestedAction,
-            diarizationMode: status.diarizationMode,
-            deleteDownloadedMedia: status.deleteDownloadedMedia,
-            lessons: status.lessons.map {
+        let retrying = status.with {
+            let now = ISO8601DateFormatter().string(from: Date())
+            $0.overallStatus = SWinyDLBridge.retryStatus
+            $0.completedLessons = 0
+            $0.startedAt = nil
+            $0.updatedAt = now
+            $0.elapsedSeconds = 0
+            $0.activeLessonID = nil
+            $0.activeLessonTitle = nil
+            $0.detail = "Retry requested from the native app."
+            $0.lessons = status.lessons.map {
                 JobLessonStatus(
                     lessonID: $0.lessonID,
                     title: $0.title,
@@ -171,18 +163,12 @@ final class JobStore: ObservableObject {
                     detail: "Retry requested from the native app.",
                     error: nil
                 )
-            },
-            events: [
-                JobStatusEventPayload(
-                    timestamp: ISO8601DateFormatter().string(from: Date()),
-                    level: "info",
-                    message: "Queued retry for the full run."
-                )
-            ],
-            summaryPath: nil,
-            error: nil
-        )
-        saveStatus(status, to: job.statusURL)
+            }
+            $0.events = [JobStatusEventPayload(timestamp: now, level: "info", message: "Queued retry for the full run.")]
+            $0.summaryPath = nil
+            $0.error = nil
+        }
+        saveStatus(retrying, to: job.statusURL)
         cleanupLaunchState(for: job.id)
         refresh()
     }
@@ -397,10 +383,6 @@ final class JobStore: ObservableObject {
         preview = TranscriptPreview(path: path, title: url.lastPathComponent, contents: contents)
     }
 
-    func bootstrapModels() {
-        copyRepairCommand()
-    }
-
     func copyRepairCommand() {
         let command: String
         if let repoRoot = SWinyDLRuntime.installRoot(bundle: .main) {
@@ -504,29 +486,12 @@ final class JobStore: ObservableObject {
 
     private func repairStatusOutputRoot(_ job: JobEnvelope, outputRoot: URL) {
         guard let status = job.status else { return }
-        let repaired = JobStatusPayload(
-            jobID: status.jobID,
-            command: status.command,
-            overallStatus: status.overallStatus,
-            courseTitle: status.courseTitle,
-            sourcePageURL: status.sourcePageURL,
-            outputRoot: outputRoot.path,
-            totalLessons: status.totalLessons,
-            completedLessons: status.completedLessons,
-            startedAt: status.startedAt,
-            updatedAt: ISO8601DateFormatter().string(from: Date()),
-            elapsedSeconds: status.elapsedSeconds,
-            activeLessonID: status.activeLessonID,
-            activeLessonTitle: status.activeLessonTitle,
-            detail: "Queued in Safari. Waiting for the native wrapper to launch the backend.",
-            requestedAction: status.requestedAction,
-            diarizationMode: status.diarizationMode,
-            deleteDownloadedMedia: status.deleteDownloadedMedia,
-            lessons: status.lessons,
-            events: status.events,
-            summaryPath: status.summaryPath,
-            error: nil
-        )
+        let repaired = status.with {
+            $0.outputRoot = outputRoot.path
+            $0.updatedAt = ISO8601DateFormatter().string(from: Date())
+            $0.detail = "Queued in Safari. Waiting for the native wrapper to launch the backend."
+            $0.error = nil
+        }
         saveStatus(repaired, to: job.statusURL)
     }
 
@@ -536,29 +501,13 @@ final class JobStore: ObservableObject {
         if status.detail == detail && status.outputRoot.isEmpty {
             return
         }
-        let blocked = JobStatusPayload(
-            jobID: status.jobID,
-            command: status.command,
-            overallStatus: SWinyDLBridge.pendingStatus,
-            courseTitle: status.courseTitle,
-            sourcePageURL: status.sourcePageURL,
-            outputRoot: "",
-            totalLessons: status.totalLessons,
-            completedLessons: status.completedLessons,
-            startedAt: status.startedAt,
-            updatedAt: ISO8601DateFormatter().string(from: Date()),
-            elapsedSeconds: status.elapsedSeconds,
-            activeLessonID: status.activeLessonID,
-            activeLessonTitle: status.activeLessonTitle,
-            detail: detail,
-            requestedAction: status.requestedAction,
-            diarizationMode: status.diarizationMode,
-            deleteDownloadedMedia: status.deleteDownloadedMedia,
-            lessons: status.lessons,
-            events: status.events,
-            summaryPath: status.summaryPath,
-            error: nil
-        )
+        let blocked = status.with {
+            $0.overallStatus = SWinyDLBridge.pendingStatus
+            $0.outputRoot = ""
+            $0.updatedAt = ISO8601DateFormatter().string(from: Date())
+            $0.detail = detail
+            $0.error = nil
+        }
         saveStatus(blocked, to: job.statusURL)
     }
 
@@ -567,29 +516,13 @@ final class JobStore: ObservableObject {
         clearOutputFolderPermission(
             message: "Choose Output Folder again so SWinyDL has permission to write transcripts."
         )
-        let blocked = JobStatusPayload(
-            jobID: status.jobID,
-            command: status.command,
-            overallStatus: SWinyDLBridge.pendingStatus,
-            courseTitle: status.courseTitle,
-            sourcePageURL: status.sourcePageURL,
-            outputRoot: "",
-            totalLessons: status.totalLessons,
-            completedLessons: status.completedLessons,
-            startedAt: status.startedAt,
-            updatedAt: ISO8601DateFormatter().string(from: Date()),
-            elapsedSeconds: status.elapsedSeconds,
-            activeLessonID: status.activeLessonID,
-            activeLessonTitle: status.activeLessonTitle,
-            detail: "Choose Output Folder again so SWinyDL has permission to write transcripts.",
-            requestedAction: status.requestedAction,
-            diarizationMode: status.diarizationMode,
-            deleteDownloadedMedia: status.deleteDownloadedMedia,
-            lessons: status.lessons,
-            events: status.events,
-            summaryPath: status.summaryPath,
-            error: nil
-        )
+        let blocked = status.with {
+            $0.overallStatus = SWinyDLBridge.pendingStatus
+            $0.outputRoot = ""
+            $0.updatedAt = ISO8601DateFormatter().string(from: Date())
+            $0.detail = "Choose Output Folder again so SWinyDL has permission to write transcripts."
+            $0.error = nil
+        }
         saveStatus(blocked, to: job.statusURL)
     }
 
@@ -748,29 +681,10 @@ final class JobStore: ObservableObject {
     private func appendStatusEvent(job: JobEnvelope, level: String, message: String) {
         guard let status = loadStatus(from: job.statusURL) ?? job.status else { return }
         let now = ISO8601DateFormatter().string(from: Date())
-        let updated = JobStatusPayload(
-            jobID: status.jobID,
-            command: status.command,
-            overallStatus: status.overallStatus,
-            courseTitle: status.courseTitle,
-            sourcePageURL: status.sourcePageURL,
-            outputRoot: status.outputRoot,
-            totalLessons: status.totalLessons,
-            completedLessons: status.completedLessons,
-            startedAt: status.startedAt,
-            updatedAt: now,
-            elapsedSeconds: status.elapsedSeconds,
-            activeLessonID: status.activeLessonID,
-            activeLessonTitle: status.activeLessonTitle,
-            detail: status.detail,
-            requestedAction: status.requestedAction,
-            diarizationMode: status.diarizationMode,
-            deleteDownloadedMedia: status.deleteDownloadedMedia,
-            lessons: status.lessons,
-            events: status.events + [JobStatusEventPayload(timestamp: now, level: level, message: message)],
-            summaryPath: status.summaryPath,
-            error: status.error
-        )
+        let updated = status.with {
+            $0.updatedAt = now
+            $0.events = status.events + [JobStatusEventPayload(timestamp: now, level: level, message: message)]
+        }
         saveStatus(updated, to: job.statusURL)
     }
 
@@ -1070,36 +984,15 @@ struct ModelReadiness {
             return ModelReadiness(parakeetReady: false, diarizerReady: false, repoRootPath: nil)
         }
 
-        let parakeetDir = repoRootURL.appendingPathComponent("vendor/parakeet-tdt-0.6b-v3-coreml", isDirectory: true)
-        let diarizerDir = repoRootURL.appendingPathComponent("vendor/speaker-diarization-coreml", isDirectory: true)
-
-        let parakeetRequired = [
-            "Preprocessor.mlmodelc",
-            "Encoder.mlmodelc",
-            "Decoder.mlmodelc",
-            "JointDecision.mlmodelc",
-            "parakeet_vocab.json",
-        ]
-        let diarizerRequired = [
-            "Segmentation.mlmodelc",
-            "FBank.mlmodelc",
-            "Embedding.mlmodelc",
-            "PldaRho.mlmodelc",
-            "plda-parameters.json",
-            "xvector-transform.json",
-        ]
-
+        let vendor = repoRootURL.appendingPathComponent("vendor", isDirectory: true)
+        guard let list = ModelFiles.bundled(in: bundle) else {
+            return ModelReadiness(parakeetReady: false, diarizerReady: false, repoRootPath: repoRootURL.path)
+        }
         return ModelReadiness(
-            parakeetReady: hasRequiredFiles(in: parakeetDir, required: parakeetRequired),
-            diarizerReady: hasRequiredFiles(in: diarizerDir, required: diarizerRequired),
+            parakeetReady: list.parakeet.isReady(in: vendor),
+            diarizerReady: list.diarizer.isReady(in: vendor),
             repoRootPath: repoRootURL.path
         )
-    }
-
-    private static func hasRequiredFiles(in directory: URL, required: [String]) -> Bool {
-        required.allSatisfy { relativePath in
-            FileManager.default.fileExists(atPath: directory.appendingPathComponent(relativePath).path)
-        }
     }
 }
 
@@ -1143,28 +1036,6 @@ private enum SWinyDLRuntime {
         return candidates.first { isInstallRoot($0) }
     }
 
-    static func missingRuntimePayload(in root: URL, requirePrebuiltApp: Bool) -> [String] {
-        var required = [
-            "pyproject.toml",
-            "uv.lock",
-            "install.sh",
-            "swinydl",
-            "swinydl/main.py",
-            "swinydl/version.py",
-        ]
-        if requirePrebuiltApp {
-            required.append(contentsOf: [
-                "SWinyDLSafariApp.app",
-                "SWinyDLSafariApp.app/Contents/PlugIns/SWinyDLSafariExtension.appex/Contents/Resources/manifest.json",
-                "bin/parakeet-coreml-runner",
-                "bin/speaker-diarizer-coreml-runner",
-            ])
-        }
-        return required.filter { relativePath in
-            !FileManager.default.fileExists(atPath: root.appendingPathComponent(relativePath).path)
-        }
-    }
-
     static func pythonPath(bundle: Bundle) -> String {
         if let root = installRoot(bundle: bundle) {
             let venvPython = root.appendingPathComponent(".venv/bin/python")
@@ -1173,20 +1044,7 @@ private enum SWinyDLRuntime {
             }
         }
 
-        if let defaultPython = bundle.object(forInfoDictionaryKey: "SWINYDLDefaultPython") as? String,
-           !defaultPython.isEmpty,
-           FileManager.default.isExecutableFile(atPath: defaultPython) {
-            return defaultPython
-        }
-
         return "/usr/bin/python3"
-    }
-
-    static func defaultOutputRoot(bundle: Bundle) -> URL {
-        if let root = installRoot(bundle: bundle) {
-            return root.appendingPathComponent("swinydl-output", isDirectory: true)
-        }
-        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("swinydl-output", isDirectory: true)
     }
 
     private static func installRootCandidates(bundle: Bundle) -> [URL] {
@@ -1201,11 +1059,6 @@ private enum SWinyDLRuntime {
         let appParent = bundle.bundleURL.deletingLastPathComponent()
         appendCandidate(appParent)
         appendCandidate(appParent.deletingLastPathComponent())
-
-        if let configured = bundle.object(forInfoDictionaryKey: "SWINYDLRepoRoot") as? String,
-           !configured.isEmpty {
-            appendCandidate(URL(fileURLWithPath: configured, isDirectory: true))
-        }
         return candidates
     }
 

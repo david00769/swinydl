@@ -28,8 +28,6 @@ function handleMessageUnsafe(message, sender) {
       return launchJob(message.payload);
     case "job-status":
       return sendNative("job_status", {});
-    case "open-output":
-      return sendNative("open_output", { path: message.path });
     case "open-app":
       return openNativeApp();
     case "export-debug-log":
@@ -143,7 +141,6 @@ async function launchJob(payload) {
     course_url: payload.courseUrl,
     host: new URL(payload.courseUrl).origin,
     selected_lesson_ids: payload.selectedLessonIds,
-    selected_lesson_asset_counts: selectedLessonAssetCounts,
     requested_action: payload.requestedAction,
     delete_downloaded_media: payload.deleteDownloadedMediaAfterTranscription !== false,
     cookies,
@@ -484,12 +481,13 @@ function collectPageContextFromDocument() {
 }
 
 async function discoverCourse(courseUrl, context = {}) {
-  const hostname = extractCourseHostname(courseUrl) || "https://view.streaming.sydney.edu.au:8443";
+  const hostname = extractCourseHostname(courseUrl);
+  if (!hostname) {
+    throw new Error("The course link has no server address.");
+  }
   const platform = isEcho360CloudHost(hostname) ? "cloud" : "classic";
   const courseUuid = extractCourseUuid(courseUrl, platform === "cloud");
-  const fullCourseUrl = extractCourseHostname(courseUrl)
-    ? courseUrl
-    : `${hostname}/ess/portal/section/${courseUuid}`;
+  const fullCourseUrl = courseUrl;
 
   let course;
   if (platform === "cloud") {

@@ -1,0 +1,58 @@
+{
+  "classic": {
+    "course_id": "INFO1001",
+    "course_title": "Intro to Echo360",
+    "lessons": [
+      {
+        "assets": [
+          {
+            "ext": "vtt",
+            "kind": "caption",
+            "label": "captions[0].src",
+            "url": "https://cdn.example.edu/lesson-uuid-1.vtt"
+          }
+        ],
+        "date": "2026-04-01",
+        "index": 1,
+        "lesson_id": "classic-1",
+        "lesson_url": "https://view.streaming.sydney.edu.au:8443/ess/portal/presentation/lesson-uuid-1",
+        "title": "Week 1 Lecture"
+      },
+      {
+        "assets": [],
+        "date": "2026-04-08",
+        "index": 2,
+        "lesson_id": "classic-2",
+        "lesson_url": "https://view.streaming.sydney.edu.au:8443/ess/portal/presentation/lesson-uuid-2",
+        "title": "Week 2 Lecture"
+      }
+    ]
+  },
+  "cloud": {
+    "course_title": "Cloud Course",
+    "lessons": [
+      {
+        "assets": [
+          {
+            "ext": "mp4",
+            "kind": "media",
+            "label": "lesson.video.media.media.current.primaryFiles[0].s3Url",
+            "url": "https://cdn.example.edu/cloud-lesson-1.mp4"
+          },
+          {
+            "ext": "vtt",
+            "kind": "caption",
+            "label": "captionTracks[0].url",
+            "url": "https://cdn.example.edu/cloud-lesson-1.vtt"
+          }
+        ],
+        "date": "2026-03-11",
+        "index": 1,
+        "lesson_id": "cloud-lesson-1",
+        "lesson_url": "https://echo.example.test/lesson/cloud-lesson-1/classroom",
+        "title": "Cloud Lecture 1"
+      }
+    ]
+  },
+  "cloud_host": "https://echo.example.test"
+}

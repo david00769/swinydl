@@ -45,14 +45,15 @@ class KeptMediaTests(unittest.TestCase):
             audio, video = course_dir / f"{KEY}__audio.m4a", course_dir / f"{KEY}__video.mp4"
 
             def download(_session, _lesson, destination, *, media, file_stem):
-                self.assertEqual((destination, media, file_stem), (course_dir, "both", KEY))
-                audio.write_text("a", encoding="utf-8")
-                video.write_text("v", encoding="utf-8")
-                return [audio, video]
+                self.assertEqual(destination, course_dir)
+                target = {"audio": audio, "video": video}[media]
+                self.assertEqual(file_stem, target.stem)
+                target.write_text("x", encoding="utf-8")
+                return [target]
 
             result, downloader, transcribe = self._run(Path(temp_dir), download)
 
-            self.assertEqual(downloader.call_count, 1)
+            self.assertEqual(downloader.call_count, 2)
             transcribe.assert_not_called()
             self.assertEqual(result.status, "skipped")
             self.assertEqual(result.artifacts.downloaded_media_paths, [audio, video])
@@ -63,6 +64,101 @@ class KeptMediaTests(unittest.TestCase):
             again, downloader, _ = self._run(Path(temp_dir), download=[])
             downloader.assert_not_called()
             self.assertEqual(sorted(again.artifacts.downloaded_media_paths), sorted([audio, video]))
+
+    def test_only_the_missing_part_is_fetched(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            course_dir, _ = self._existing_transcript(Path(temp_dir))
+            audio, video = course_dir / f"{KEY}__audio.m4a", course_dir / f"{KEY}__video.mp4"
+            audio.write_text("a", encoding="utf-8")
+
+            def download(_session, _lesson, destination, *, media, file_stem):
+                self.assertEqual((media, file_stem), ("video", f"{KEY}__video"))
+                video.write_text("v", encoding="utf-8")
+                return [video]
+
+            result, downloader, _ = self._run(Path(temp_dir), download)
+            self.assertEqual(downloader.call_count, 1)
+            self.assertEqual(sorted(result.artifacts.downloaded_media_paths), sorted([audio, video]))
+            self.assertIsNone(result.warning)
+
+    def test_partial_download_files_are_not_media(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            course_dir, _ = self._existing_transcript(Path(temp_dir))
+            leftovers = [
+                f"{KEY}__audio.m4a.part",
+                f"{KEY}__audio.m4a.ytdl",
+                f"{KEY}__video.f137.mp4",
+                f"{KEY}__video.mp4.part-Frag3",
+            ]
+            for name in leftovers:
+                (course_dir / name).write_text("partial", encoding="utf-8")
+            audio, video = course_dir / f"{KEY}__audio.m4a", course_dir / f"{KEY}__video.mp4"
+
+            def download(_session, _lesson, destination, *, media, file_stem):
+                target = {"audio": audio, "video": video}[media]
+                target.write_text("x", encoding="utf-8")
+                return [target]
+
+            result, downloader, _ = self._run(Path(temp_dir), download)
+            self.assertEqual(downloader.call_count, 2)
+            self.assertEqual(sorted(result.artifacts.downloaded_media_paths), sorted([audio, video]))
+
+    def test_a_video_that_fails_after_the_audio_is_a_warning_and_is_fetched_next_time(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            course_dir, _ = self._existing_transcript(Path(temp_dir))
+            audio, video = course_dir / f"{KEY}__audio.m4a", course_dir / f"{KEY}__video.mp4"
+
+            def first(_session, _lesson, destination, *, media, file_stem):
+                if media == "video":
+                    raise RuntimeError("HTTP Error 403")
+                audio.write_text("a", encoding="utf-8")
+                return [audio]
+
+            result, _, _ = self._run(Path(temp_dir), first)
+            self.assertEqual(result.artifacts.downloaded_media_paths, [audio])
+            self.assertIn("video", result.warning)
+            self.assertIn("HTTP Error 403", result.warning)
+
+            def second(_session, _lesson, destination, *, media, file_stem):
+                self.assertEqual(media, "video")
+                video.write_text("v", encoding="utf-8")
+                return [video]
+
+            again, downloader, _ = self._run(Path(temp_dir), second)
+            self.assertEqual(downloader.call_count, 1)
+            self.assertEqual(sorted(again.artifacts.downloaded_media_paths), sorted([audio, video]))
+            self.assertIsNone(again.warning)
+
+    def test_force_downloads_the_kept_media_again(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            course_dir, _ = self._existing_transcript(Path(temp_dir))
+            audio, video = course_dir / f"{KEY}__audio.m4a", course_dir / f"{KEY}__video.mp4"
+            audio.write_text("old", encoding="utf-8")
+            video.write_text("old", encoding="utf-8")
+            options = ProcessOptions(
+                output_root=Path(temp_dir),
+                transcript_source="asr",
+                requested_action="download_and_transcribe",
+                delete_downloaded_media=False,
+                force=True,
+            )
+
+            def download(_session, _lesson, destination, *, media, file_stem):
+                target = {"audio": audio, "video": video}[media]
+                target.write_text("new", encoding="utf-8")
+                return [target]
+
+            with patch("swinydl.workflow.course_session", lambda *_a, **_k: FakeBrowser()), patch(
+                "swinydl.workflow.discover_course", return_value=fake_course()
+            ), patch("swinydl.workflow.download_lesson_media", side_effect=download) as downloader, patch(
+                "swinydl.workflow.normalize_media_to_wav"
+            ), patch(
+                "swinydl.workflow.transcribe_audio",
+                return_value=([], [], "en", False, "parakeet", "model"),
+            ):
+                process_course(URL, options)
+            fetched = {call.kwargs["file_stem"] for call in downloader.call_args_list}
+            self.assertTrue({f"{KEY}__audio", f"{KEY}__video"} <= fetched)
 
     def test_a_failed_media_download_is_a_warning_and_leaves_the_transcript(self):
         with tempfile.TemporaryDirectory() as temp_dir:

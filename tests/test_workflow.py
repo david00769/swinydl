@@ -253,7 +253,7 @@ class WorkflowTests(unittest.TestCase):
             events = []
             _record_result_state(states, events, result)
             self.assertEqual(states[result.lesson.lesson_id]["status"], "success")
-            self.assertIn("downloading the media to keep failed", states[result.lesson.lesson_id]["detail"])
+            self.assertIn("to keep failed", states[result.lesson.lesson_id]["detail"])
             self.assertEqual(events[-1][1], "error")
 
     def test_hostile_lesson_ids_stay_inside_the_output_folder_and_duplicates_run_once(self):
@@ -306,7 +306,7 @@ class WorkflowTests(unittest.TestCase):
             with patch("swinydl.workflow.course_session", lambda *_args, **_kwargs: FakeBrowser()), patch(
                 "swinydl.workflow.discover_course", return_value=fake_course()
             ), patch(
-                "swinydl.workflow.download_lesson_media", side_effect=[[media_file], [retained_audio, retained_video]]
+                "swinydl.workflow.download_lesson_media", side_effect=[[media_file], [retained_audio], [retained_video]]
             ) as download_media, patch(
                 "swinydl.workflow.normalize_media_to_wav", return_value=Path(temp_dir) / "lesson.wav"
             ), patch("swinydl.workflow.transcribe_audio") as transcribe:
@@ -324,7 +324,7 @@ class WorkflowTests(unittest.TestCase):
                 )
                 summary = process_course("https://swinydl.org.au/section/uuid/home", options)
 
-            self.assertEqual(download_media.call_count, 2)
+            self.assertEqual(download_media.call_count, 3)
             self.assertEqual(
                 summary.results[0].artifacts.downloaded_media_paths,
                 [retained_audio, retained_video],

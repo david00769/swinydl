@@ -582,24 +582,44 @@ def _wants_kept_media(options: ProcessOptions) -> bool:
     return options.requested_action == "download_and_transcribe" and not options.delete_downloaded_media
 
 
+_KEPT_MEDIA_EXTENSIONS = {"m4a", "aac", "mp3", "wav", "flac", "ogg", "opus", "webm", "mp4", "mov", "mkv"}
+
+
+def _finished_media(output_root: Path, stem: str) -> list[Path]:
+    """Complete files named `<stem>.<media extension>`.
+
+    yt-dlp leaves `.part`, `.ytdl`, `.part-FragN` and per-format `<stem>.f137.mp4` files behind
+    when a download stops; none of those is a finished file, so none is matched.
+    """
+    return sorted(
+        path
+        for path in output_root.glob(f"{stem}.*")
+        if path.is_file() and path.name == f"{stem}.{path.suffix[1:]}" and path.suffix[1:].lower() in _KEPT_MEDIA_EXTENSIONS
+    )
+
+
 def _keep_media(
     session, lesson, output_root: Path, key: str, options: ProcessOptions
 ) -> tuple[list[Path], list[Path], str | None]:
     """Media files kept beside the transcript: (all files, video files, warning).
 
-    Files already in the output folder are listed and not downloaded again. A failed download
-    is a warning only: the transcript is the result and must not be lost to an expired media URL.
+    Finished audio and video files already in the output folder are listed, not downloaded again,
+    and whichever part is missing is fetched; `--force` fetches both again. A failed download is a
+    warning only, naming the part that failed: the transcript is the result and must not be lost to
+    an expired media URL, and a part that did arrive is still listed.
     """
-    stored = sorted(
-        path for pattern in (f"{key}__audio.*", f"{key}__video.*") for path in output_root.glob(pattern) if path.is_file()
-    )
-    warning: str | None = None
-    if not stored:
-        try:
-            stored = download_lesson_media(session, lesson, output_root, media="both", file_stem=key)
-        except Exception as exc:
-            stored = []
-            warning = f"The transcript is ready, but downloading the media to keep failed: {exc}"
+    stored: list[Path] = []
+    warnings: list[str] = []
+    for kind in ("audio", "video"):
+        stem = f"{key}__{kind}"
+        found = [] if options.force else _finished_media(output_root, stem)
+        if not found:
+            try:
+                found = download_lesson_media(session, lesson, output_root, media=kind, file_stem=stem)
+            except Exception as exc:
+                warnings.append(f"downloading the {kind} to keep failed: {exc}")
+        stored.extend(found)
+    warning = f"The transcript is ready, but {'; '.join(warnings)}" if warnings else None
     video = [path for path in stored if path.suffix.lower() == ".mp4"] if options.keep_video else []
     return stored, video, warning
 
@@ -640,7 +660,8 @@ def _local_file_key(output_root: Path, lesson, source: Path) -> str:
     """
     key = lesson_key(None, lesson.lesson_id, lesson.index, lesson.title)
     recorded = _read_json(output_root / f"{key}.json")
-    owner = (recorded or {}).get("lesson", {}).get("lesson_url") if recorded else None
+    lesson_record = (recorded or {}).get("lesson")
+    owner = lesson_record.get("lesson_url") if isinstance(lesson_record, dict) else None
     if owner is not None and owner != str(source):
         return f"{key}__{hashlib.sha1(str(source).encode('utf-8')).hexdigest()[:8]}"
     return key

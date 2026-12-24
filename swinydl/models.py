@@ -242,6 +242,8 @@ class TranscriptResult:
     error: str | None = None
     # Set on a successful lesson when something optional failed (e.g. keeping the media).
     warning: str | None = None
+    # Download revision of each speech model used, e.g. {"parakeet": "<commit>"}; None for captions.
+    model_revisions: dict[str, str | None] | None = None
 
 
 @dataclass

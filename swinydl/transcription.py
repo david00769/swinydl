@@ -22,6 +22,8 @@ VIDEO_EXTENSIONS = {".mp4", ".mov", ".m4v", ".mkv", ".avi", ".webm"}
 DEFAULT_PARAKEET_COREML_VERSION = "v3"
 DEFAULT_PARAKEET_COREML_DIRNAME = "parakeet-tdt-0.6b-v3-coreml"
 DEFAULT_DIARIZER_COREML_DIRNAME = "speaker-diarization-coreml"
+# Written by `bootstrap-models` beside the model files: the Hugging Face commit they came from.
+REVISION_FILENAME = "swinydl-revision.txt"
 PARAKEET_RUNNER_PRODUCT = "parakeet-coreml-runner"
 DIARIZER_RUNNER_PRODUCT = "speaker-diarizer-coreml-runner"
 
@@ -382,6 +384,20 @@ def _coreml_runner_lock():
 def _parakeet_runner_package_dir() -> Path:
     """Return the package directory that owns the Swift runner executables."""
     return Path(__file__).resolve().parents[1] / "swift" / "ParakeetCoreMLRunner"
+
+
+def model_revisions(*, diarized: bool) -> dict[str, str | None]:
+    """The recorded download revision of each model a speech run used (None if not recorded)."""
+    used = {"parakeet": _parakeet_coreml_model_dir()}
+    if diarized:
+        used["diarizer"] = _diarizer_coreml_model_dir()
+    revisions: dict[str, str | None] = {}
+    for name, directory in used.items():
+        try:
+            revisions[name] = (directory / REVISION_FILENAME).read_text(encoding="utf-8").strip() or None
+        except OSError:
+            revisions[name] = None
+    return revisions
 
 
 def _parakeet_coreml_model_dir() -> Path:

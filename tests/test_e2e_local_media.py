@@ -11,6 +11,36 @@ from swinydl.workflow import transcribe_file
 
 
 class LocalMediaEndToEndTests(unittest.TestCase):
+    def test_transcript_json_records_the_model_revisions_used(self):
+        import os
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp_path = Path(temp_dir)
+            asr_dir, diarizer_dir = temp_path / "asr-models", temp_path / "diarizer-models"
+            for directory, revision in ((asr_dir, "a" * 40), (diarizer_dir, "b" * 40)):
+                directory.mkdir()
+                (directory / "swinydl-revision.txt").write_text(revision + "\n", encoding="utf-8")
+            source = temp_path / "lecture.wav"
+            source.write_bytes(b"audio")
+            segment = TranscriptSegment(start=0.0, end=1.0, text="Hello")
+            environment = {"ECHO360_PARAKEET_COREML_DIR": str(asr_dir), "ECHO360_DIARIZER_COREML_DIR": str(diarizer_dir)}
+            with patch.dict(os.environ, environment), patch("swinydl.workflow.normalize_media_to_wav"), patch(
+                "swinydl.workflow.transcribe_audio",
+                return_value=([segment], [], "en", True, "parakeet", "parakeet-tdt-0.6b-v3-coreml"),
+            ):
+                result = transcribe_file(source, TranscribeOptions(output_root=temp_path / "out"))
+
+            payload = json.loads(result.artifacts.json_path.read_text(encoding="utf-8"))
+            self.assertEqual(payload["model_revisions"], {"parakeet": "a" * 40, "diarizer": "b" * 40})
+
+    def test_a_caption_file_records_no_model_revision(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            source = Path(temp_dir) / "lecture.srt"
+            source.write_text("1\n00:00:00,000 --> 00:00:01,000\nHello\n", encoding="utf-8")
+            result = transcribe_file(source, TranscribeOptions(output_root=Path(temp_dir) / "out"))
+            payload = json.loads(result.artifacts.json_path.read_text(encoding="utf-8"))
+            self.assertIsNone(payload["model_revisions"])
+
     def test_transcribe_local_srt_writes_expected_artifacts(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             temp_path = Path(temp_dir)

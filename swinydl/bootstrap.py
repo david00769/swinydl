@@ -13,6 +13,7 @@ from .app_paths import cache_dir
 from .echo_exceptions import DependencyMissingError
 from .system import configure_runtime_ssl
 from .transcription import (
+    REVISION_FILENAME,
     DEFAULT_DIARIZER_COREML_DIRNAME,
     DEFAULT_PARAKEET_COREML_DIRNAME,
     _diarizer_coreml_model_dir,
@@ -30,6 +31,9 @@ class BootstrapTarget:
     repo_id: str
     local_dirname: str
     allow_patterns: tuple[str, ...]
+    # The Hugging Face commit the files are downloaded from. Change it only on purpose,
+    # after checking the new files; it is recorded beside the files and in each transcript.
+    revision: str
 
 
 PARAKEET_TARGET = BootstrapTarget(
@@ -43,6 +47,7 @@ PARAKEET_TARGET = BootstrapTarget(
         "JointDecision.mlmodelc/**",
         "parakeet_vocab.json",
     ),
+    revision="7dd20fe6b1797d35f5e3307e8b1732d9a178edfe",
 )
 
 DIARIZER_TARGET = BootstrapTarget(
@@ -57,6 +62,7 @@ DIARIZER_TARGET = BootstrapTarget(
         "plda-parameters.json",
         "xvector-transform.json",
     ),
+    revision="df2625ac79a7ac6b65ad868fee6d80f320da4232",
 )
 
 
@@ -82,6 +88,7 @@ def bootstrap_models(*, target: str = "all", force: bool = False, vendor_root: P
                     "repo_id": item.repo_id,
                     "local_dir": str(local_dir),
                     "downloaded_to": str(local_dir),
+                    "revision": item.revision,
                     "force": force,
                     "skipped": True,
                 }
@@ -93,14 +100,17 @@ def bootstrap_models(*, target: str = "all", force: bool = False, vendor_root: P
             repo_id=item.repo_id,
             local_dir=str(local_dir),
             allow_patterns=list(item.allow_patterns),
+            revision=item.revision,
             force_download=force,
         )
+        (local_dir / REVISION_FILENAME).write_text(item.revision + "\n", encoding="utf-8")
         results.append(
             {
                 "target": item.name,
                 "repo_id": item.repo_id,
                 "local_dir": str(local_dir),
                 "downloaded_to": str(downloaded_to),
+                "revision": item.revision,
                 "force": force,
                 "skipped": False,
             }

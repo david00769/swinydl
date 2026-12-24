@@ -35,6 +35,35 @@ class BootstrapTests(unittest.TestCase):
             },
         )
 
+    def test_bootstrap_downloads_the_pinned_revision_and_records_it_beside_the_files(self):
+        calls = []
+
+        def fake_snapshot_download(**kwargs):
+            calls.append(kwargs)
+            return kwargs["local_dir"]
+
+        with tempfile.TemporaryDirectory() as temp_dir, patch(
+            "swinydl.bootstrap._snapshot_download", return_value=fake_snapshot_download
+        ):
+            bootstrap_models(vendor_root=Path(temp_dir))
+            recorded = {
+                path.parent.name: path.read_text(encoding="utf-8").strip()
+                for path in Path(temp_dir).glob("*/swinydl-revision.txt")
+            }
+
+        pins = {
+            "FluidInference/parakeet-tdt-0.6b-v3-coreml": "7dd20fe6b1797d35f5e3307e8b1732d9a178edfe",
+            "FluidInference/speaker-diarization-coreml": "df2625ac79a7ac6b65ad868fee6d80f320da4232",
+        }
+        self.assertEqual({call["repo_id"]: call["revision"] for call in calls}, pins)
+        self.assertEqual(
+            recorded,
+            {
+                "parakeet-tdt-0.6b-v3-coreml": pins["FluidInference/parakeet-tdt-0.6b-v3-coreml"],
+                "speaker-diarization-coreml": pins["FluidInference/speaker-diarization-coreml"],
+            },
+        )
+
     def test_cli_bootstrap_models_routes_to_bootstrap_helper(self):
         with patch("swinydl.bootstrap.bootstrap_models", return_value={"results": []}) as bootstrap_fn:
             exit_code = main.main(["bootstrap-models"])

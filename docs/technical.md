@@ -103,9 +103,10 @@ To use models stored elsewhere, set `ECHO360_PARAKEET_COREML_DIR` and `ECHO360_D
 
 ### Model sources
 
-- ASR CoreML download: [FluidInference/parakeet-tdt-0.6b-v3-coreml](https://huggingface.co/FluidInference/parakeet-tdt-0.6b-v3-coreml)
+- ASR CoreML download: [FluidInference/parakeet-tdt-0.6b-v3-coreml](https://huggingface.co/FluidInference/parakeet-tdt-0.6b-v3-coreml), pinned to commit `7dd20fe6b1797d35f5e3307e8b1732d9a178edfe`
 - ASR base model: [nvidia/parakeet-tdt-0.6b-v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)
-- Diarizer CoreML download: [FluidInference/speaker-diarization-coreml](https://huggingface.co/FluidInference/speaker-diarization-coreml)
+- Diarizer CoreML download: [FluidInference/speaker-diarization-coreml](https://huggingface.co/FluidInference/speaker-diarization-coreml), pinned to commit `df2625ac79a7ac6b65ad868fee6d80f320da4232`
+- `bootstrap-models` downloads exactly those commits (set in `swinydl/bootstrap.py`), writes the commit to `swinydl-revision.txt` beside the model files, and each speech-recognition transcript JSON records them under `model_revisions`. Change a pin only after checking the new files.
 - Diarizer base pipeline: [pyannote/speaker-diarization-community-1](https://huggingface.co/pyannote/speaker-diarization-community-1)
 
 The diarizer corresponds to:

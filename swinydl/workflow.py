@@ -40,6 +40,7 @@ from .models import (
 from .transcription import (
     diarization_runtime_status,
     normalize_media_to_wav,
+    model_revisions,
     transcribe_audio,
 )
 from .utils import ensure_dir, export_dataclass, json_dumps, lesson_key, now_utc, slugify
@@ -460,6 +461,7 @@ def _process_lesson(
             words=words,
             artifacts=artifacts,
             warning=media_warning,
+            model_revisions=model_revisions(diarized=diarized) if transcript_source == "asr" else None,
         )
         _write_transcript_artifacts(result)
         return result
@@ -546,6 +548,7 @@ def _process_local_media(
                 json_path=json_path,
                 audio_path=audio_path,
             ),
+            model_revisions=model_revisions(diarized=diarized) if transcript_source == "asr" else None,
         )
         _write_transcript_artifacts(result)
         return result

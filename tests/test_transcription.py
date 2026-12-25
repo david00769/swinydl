@@ -51,7 +51,9 @@ class TranscriptionPlatformTests(unittest.TestCase):
         from swinydl.transcription import transcribe_audio
 
         segment = TranscriptSegment(start=0.0, end=1.0, text="Hello")
-        with patch("swinydl.transcription.diarization_runtime_status", return_value=(True, None)), patch(
+        with patch("swinydl.transcription.parakeet_backend_available", return_value=True), patch(
+            "swinydl.transcription.diarization_runtime_status", return_value=(True, None)
+        ), patch(
             "swinydl.transcription.transcribe_with_parakeet", return_value=([segment], [], "en", "model")
         ), patch("swinydl.transcription._run_diarizer_coreml", return_value={"segments": []}):
             *_, diarized, _backend, _model = transcribe_audio(
